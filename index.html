@@ -1723,13 +1723,15 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
     <section class="page" id="p-cards">
       <div class="hd"><div><h2>บัตรประจำตัว</h2><p id="cdSub"></p></div>
         <span class="sp"></span>
-        <button class="btn g" onclick="printCards()">🖨️ พิมพ์บัตรที่เลือก</button>
-        <button class="btn" onclick="saveCardTpl()">บันทึกเทมเพลต</button></div>
+        <button class="btn g" id="cdPrintBtn" onclick="printCards()">🖨️ พิมพ์บัตรที่เลือก</button>
+        <button class="btn" id="cdSaveTplBtn" onclick="saveCardTpl()">บันทึกเทมเพลต</button></div>
 
       <div id="cdPerm"></div>
-      <div class="card" style="margin-bottom:14px"><div class="ch"><h3>① พื้นหลังบัตรและตำแหน่งข้อมูล</h3>
+      <!-- รูปแบบบัตรเป็นงานของกลุ่มโรงเรียน/เขต — บัญชีโรงเรียนไม่เห็นการ์ดนี้ -->
+      <div class="card" id="cdTplCard" style="margin-bottom:14px"><div class="ch"><h3>① พื้นหลังบัตรและตำแหน่งข้อมูล</h3>
         <span class="sp"></span><span class="hint">A6 แนวตั้ง 105×148 มม. · แนะนำรูป 1240×1748 px</span></div>
-        <div class="cb"><div class="tabs" id="cdTabs"></div>
+        <div class="cb"><div class="hint" id="cdTplNote" style="margin:-4px 0 10px"></div>
+          <div class="tabs" id="cdTabs"></div>
           <div class="grid g2">
             <div>
               <div class="fld"><label>ภาพพื้นหลังบัตร</label>
@@ -1756,7 +1758,7 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
               <div id="cdPrev" style="overflow:hidden"></div></div>
           </div></div></div>
 
-      <div class="card"><div class="ch"><h3>② รายชื่อ และ 📷 อัปโหลดรูปถ่ายรายคน</h3><span class="sp"></span>
+      <div class="card"><div class="ch"><h3 id="cdListTitle">② รายชื่อ และ 📷 อัปโหลดรูปถ่ายรายคน</h3><span class="sp"></span>
         <label style="font-size:13.8px"><input type="checkbox" id="cdAll" onchange="cdToggleAll()"> เลือกทั้งหมดในหน้านี้</label></div>
         <div class="cb">
           <div class="row" style="margin-bottom:11px">
@@ -5133,14 +5135,26 @@ const CARD_SAMPLE={
   staff:{kind:'staff',name:'นางบุษยมาศ ทองดี',detail:'คณะกรรมการฝ่ายอำนวยการ',level:'ศึกษานิเทศก์',org:'สพป.อุดรธานี เขต 1',no:4}};
 
 function renderCards(){
-  $('#cdSub').textContent = (SCOPE==='ALL'?'ระดับเขต':groupName(SCOPE))+
-    ' · บัตรขนาด A6 พิมพ์ได้ 4 ใบต่อกระดาษ A4 หนึ่งแผ่น · อัปโหลดรูปถ่ายรายคนได้ในตารางรายชื่อด้านล่าง';
+  const _isSch = !!(ME && ME.role==='school');
+  $('#cdSub').textContent = _isSch
+    ? (ME.name||'โรงเรียนของท่าน')+' · อัปโหลดรูปถ่ายนักเรียนและครูผู้ฝึกสอนของโรงเรียน'
+      +' · รูปแบบบัตรกลุ่มโรงเรียนเป็นผู้กำหนด'
+    : (SCOPE==='ALL'?'ระดับเขต':groupName(SCOPE))+
+      ' · บัตรขนาด A6 พิมพ์ได้ 4 ใบต่อกระดาษ A4 หนึ่งแผ่น · อัปโหลดรูปถ่ายรายคนได้ในตารางรายชื่อด้านล่าง';
   $('#cdPerm').innerHTML=permNote('card_open','บัตรประจำตัว');
   api('cardConfig',{scope:SCOPE}).then(cc=>{
     CARDCFG=cc;
     /* โรงเรียนดูแลได้เฉพาะรูปนักเรียนและครูผู้ฝึกสอนของตนเอง */
     const isSchool = !!(ME && ME.role==='school');
     if(isSchool && (CURCARD==='judge'||CURCARD==='staff')) CURCARD='student';
+    /* โรงเรียน: เห็นเฉพาะรายชื่อและปุ่มอัปโหลดรูป — รูปแบบบัตรกลุ่มโรงเรียนเป็นผู้กำหนด */
+    const tpl=$('#cdTplCard'); if(tpl) tpl.style.display = isSchool? 'none':'';
+    const sv=$('#cdSaveTplBtn'); if(sv) sv.style.display = isSchool? 'none':'';
+    const pb=$('#cdPrintBtn');   if(pb) pb.style.display = isSchool? 'none':'';
+    const lt=$('#cdListTitle');
+    if(lt) lt.textContent = isSchool? 'รายชื่อ และ 📷 อัปโหลดรูปถ่ายรายคน'
+                                    : '② รายชื่อ และ 📷 อัปโหลดรูปถ่ายรายคน';
+    const pm=$('#cdPerm'); if(pm && isSchool) pm.innerHTML='';
     $('#cdTabs').innerHTML=(isSchool?['student','coach']:['student','coach','judge','staff']).map(t=>
       `<button class="tab ${t===CURCARD?'on':''}" onclick="pickCard(this,'${t}')">${TYPE_TH[t]}</button>`).join('');
     loadCardTpl();
@@ -5154,7 +5168,19 @@ function renderCards(){
 }
 function pickCard(el,t){ $$('#cdTabs .tab').forEach(x=>x.classList.remove('on')); el.classList.add('on');
   CURCARD=t; CARDSEL={}; loadCardTpl(); renderCardList(); }
-function curCard(){ return (CARDCFG&&CARDCFG.templates||[]).find(t=>t.recipient_type===CURCARD)||{recipient_type:CURCARD}; }
+/** แม่แบบบัตรของระดับที่กำลังดูอยู่ — ถ้าระดับนี้ยังไม่ได้ออกแบบเอง ใช้ของเขตเป็นค่าเริ่มต้น */
+function curCard(){
+  const list=((CARDCFG&&CARDCFG.templates)||[]).filter(t=>t.recipient_type===CURCARD);
+  const want = (SCOPE==='ALL')? 'ALL' : SCOPE;
+  return list.find(t=>String(t.scope||'ALL')===want)
+      || list.find(t=>String(t.scope||'ALL')==='ALL')
+      || {recipient_type:CURCARD};
+}
+/** ระดับนี้ออกแบบบัตรเองแล้วหรือยัง (ยัง = กำลังใช้ค่าเริ่มต้นของเขต) */
+function curCardOwn(){
+  const t=curCard(), want=(SCOPE==='ALL')?'ALL':SCOPE;
+  return !!(t.card_id && String(t.scope||'ALL')===want);
+}
 function loadCardTpl(){
   const t=curCard();
   $('#c_bg').value=t.bg_url||''; $('#c_title').value=t.title_text||TYPE_TH[CURCARD];
@@ -5163,6 +5189,11 @@ function loadCardTpl(){
   $('#c_no').value=String(t.show_number||'Y');
   bindUploader('cdDrop','c_bg','cdThumb','cdBar',1600,cardPreview);
   if(t.bg_url) showThumb('cdThumb',t.bg_url,null,DEMO()); else $('#cdThumb').style.display='none';
+  const own=curCardOwn(), lvl=(SCOPE==='ALL'? districtName() : groupName(SCOPE));
+  const nt=$('#cdTplNote');
+  if(nt) nt.innerHTML = own
+    ? 'กำลังแก้รูปแบบบัตรของ <b>'+qq(lvl)+'</b> — ใช้กับบัตรของรอบนี้เท่านั้น'
+    : 'ระดับนี้ยังไม่ได้ออกแบบบัตรเอง กำลังแสดงค่าเริ่มต้นของเขต · เมื่อกด “บันทึกเทมเพลต” จะกลายเป็นแบบของ <b>'+qq(lvl)+'</b>';
   cardPreview();
 }
 function cardTplForm(){
@@ -5184,7 +5215,7 @@ function cardPreview(){
 }
 async function saveCardTpl(){
   if(!ME) return alert('กรุณาเข้าสู่ระบบก่อน');
-  try{ await api('saveCardTemplate',{template:cardTplForm()});
+  try{ await api('saveCardTemplate',{template:cardTplForm(), scope:SCOPE});
     CARDCFG=await api('cardConfig',{scope:SCOPE});
     alert('บันทึกเทมเพลตบัตร '+TYPE_TH[CURCARD]+' แล้ว');
   }catch(e){ alert(e.message); }
@@ -5201,7 +5232,8 @@ function renderCardList(){
     $('#cdList').innerHTML = r.items.length? r.items.map((x,i)=>`<div class="cardrow">
         <input type="checkbox" ${CARDSEL[x.kind+'|'+x.id]?'checked':''} onchange="cdSel('${x.kind}','${x.id}',this.checked)">
         ${x.photo_url? `<img class="pv" src="${imgSrc(x.photo_url)}">` : '<div class="pv none">👤</div>'}
-        <div style="flex:1;min-width:0"><b>${qq(x.name)}</b>
+        <div style="flex:1;min-width:0"><b>${qq(x.name)}</b>${
+          String(x.round||'')==='DISTRICT'? ' <span class="pill i">ตัวแทนกลุ่ม · รอบระดับเขต</span>':''}
           <div class="hint" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${qq(x.detail||'')}${x.org? ' · '+cleanTxt(x.org):''}</div></div>
         <button class="btn g sm" onclick="uploadPhoto(${i})">${x.photo_url?'เปลี่ยนรูป':'📷 อัปโหลดรูป'}</button>
       </div>`).join('')
