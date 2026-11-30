@@ -1747,8 +1747,8 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
                 <div class="fld"><label>ตำแหน่งชื่อ (%)</label><input id="c_yn" type="number" oninput="cardPreview()"></div>
               </div>
               <div class="grid g3">
-                <div class="fld"><label>ตำแหน่งรายละเอียด (%)</label><input id="c_yd" type="number" oninput="cardPreview()"></div>
-                <div class="fld"><label>ตำแหน่งหน่วยงาน (%)</label><input id="c_yo" type="number" oninput="cardPreview()"></div>
+                <div class="fld"><label>ตำแหน่งชื่อโรงเรียน (%)</label><input id="c_yd" type="number" oninput="cardPreview()"></div>
+                <div class="fld"><label>ตำแหน่งรายการแข่งขัน (%)</label><input id="c_yo" type="number" oninput="cardPreview()"></div>
                 <div class="fld"><label>แสดงเลขที่บัตร</label><select id="c_no" onchange="cardPreview()">
                   <option value="Y">แสดง</option><option value="N">ไม่แสดง</option></select></div>
               </div>
@@ -5114,6 +5114,20 @@ function cardOrgLine(cfg){
   const g=groupName(SCOPE)||'';
   return qq(g) + (dist? ' · '+qq(dist) : '');
 }
+/** ใต้ชื่อบนบัตร = ชื่อหน่วยงาน · นักเรียน/ครูให้มีคำว่า “โรงเรียน” นำหน้าเสมอ */
+function cardOrgName(it){
+  const o=cleanTxt(String(it.org||'')).trim();
+  if(!o) return '';
+  if(it.kind!=='student' && it.kind!=='coach') return o;
+  return /^(โรงเรียน|ร\.ร\.|สพป|สพม|สำนักงาน|ศูนย์|วิทยาลัย|มหาวิทยาลัย)/.test(o)? o : 'โรงเรียน'+o;
+}
+/** บรรทัดรายการแข่งขันบนบัตร — มีระดับชั้นของรายการกำกับด้วย เช่น “… ระดับชั้น ป.1-ป.3” */
+function cardActLine(it){
+  const d=cleanTxt(String(it.detail||'')).trim();
+  if(it.kind!=='student' && it.kind!=='coach') return d + (it.level? ' · '+cleanTxt(it.level):'');
+  const lv=String(it.act_level||'').trim();
+  return d + (lv? ' ระดับชั้น '+lv : '');
+}
 function cardHTML(it,t,cfg){
   const bg=t&&t.bg_url;
   const num=(String(t.show_number||'Y')==='Y')
@@ -5125,14 +5139,16 @@ function cardHTML(it,t,cfg){
       ${it.photo_url? `<img src="${imgSrc(it.photo_url)}" alt="">`
         : '<div class="none">ยังไม่มี<br>รูปถ่าย</div>'}</div>
     <div class="l nm" style="top:${t.y_name||61}%">${qq(it.name||'')}</div>
-    <div class="l dt" style="top:${t.y_detail||72}%">${qq(it.detail||'')}${it.level?' · '+qq(it.level):''}</div>
-    <div class="l og" style="top:${t.y_org||80}%">${cleanTxt(it.org||'')}</div>
+    <div class="l og" style="top:${t.y_detail||72}%">${qq(cardOrgName(it))}</div>
+    <div class="l dt" style="top:${t.y_org||80}%">${qq(cardActLine(it))}</div>
     <div class="role">${t.title_text||''}</div>
     ${num}</div>`;
 }
 const CARD_SAMPLE={
-  student:{kind:'student',name:'เด็กหญิงพิมพ์ชนก ใจดี',detail:'การแข่งขันวาดภาพระบายสี',level:'ป.5',org:'บ้านหมากแข้ง',no:1},
-  coach:{kind:'coach',name:'นางสาวสุดา ครูดี',detail:'การแข่งขันวาดภาพระบายสี',level:'ครูผู้ฝึกสอน',org:'บ้านหมากแข้ง',no:2},
+  student:{kind:'student',name:'เด็กหญิงพิมพ์ชนก ใจดี',detail:'การแข่งขันวาดภาพระบายสี',level:'ป.5',
+           act_level:'ป.4-ป.6',org:'บ้านหมากแข้ง',no:1},
+  coach:{kind:'coach',name:'นางสาวสุดา ครูดี',detail:'การแข่งขันวาดภาพระบายสี',level:'ครูผู้ฝึกสอน',
+         act_level:'ป.4-ป.6',org:'บ้านหมากแข้ง',no:2},
   judge:{kind:'judge',name:'นายสมชาย พูลผล',detail:'การแข่งขันวาดภาพระบายสี',level:'ประธานกรรมการ',org:'โรงเรียนอนุบาลอุดรธานี',no:3},
   staff:{kind:'staff',name:'นางบุษยมาศ ทองดี',detail:'คณะกรรมการฝ่ายอำนวยการ',level:'ศึกษานิเทศก์',org:'สพป.อุดรธานี เขต 1',no:4}};
 
