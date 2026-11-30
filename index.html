@@ -1722,7 +1722,7 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
     <section class="page" id="p-cards">
       <div class="hd"><div><h2>บัตรประจำตัว</h2><p id="cdSub"></p></div>
         <span class="sp"></span>
-        <button class="btn g" id="cdPrintBtn" onclick="printCards()">🖨️ พิมพ์บัตรที่เลือก</button>
+        <button class="btn g" id="cdPrintBtn" onclick="printCards()">👁️ ดูตัวอย่างก่อนพิมพ์</button>
         <button class="btn" id="cdSaveTplBtn" onclick="saveCardTpl()">บันทึกเทมเพลต</button></div>
 
       <div id="cdPerm"></div>
@@ -1762,6 +1762,7 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
         <div class="cb">
           <div class="row" style="margin-bottom:11px">
             <select id="cd_school" onchange="renderCardList()" style="padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff;max-width:300px"></select>
+            <select id="cd_act" onchange="renderCardList()" style="padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff;max-width:340px"></select>
             <input id="cd_q" placeholder="ค้นชื่อ / โรงเรียน…" oninput="renderCardList()"
                    style="flex:1;min-width:200px;padding:9px 13px;border:1px solid var(--line);border-radius:10px">
             <span class="hint" id="cdCount"></span>
@@ -5102,7 +5103,7 @@ function clearImg(thumbId){
 
 
 /* ============================ บัตรประจำตัว (A6) ============================ */
-let CARDCFG=null, CARDPEOPLE=[], CURCARD='student', CARDSEL={};
+let CARDCFG=null, CARDPEOPLE=[], CARDVIEW=[], CURCARD='student', CARDSEL={};
 
 /** บรรทัดหน่วยงานบนหัวบัตร — เว็บของกลุ่มโรงเรียนให้ขึ้นชื่อกลุ่มนำหน้าชื่อเขต */
 function cardOrgLine(cfg){
@@ -5149,11 +5150,11 @@ function renderCards(){
     /* โรงเรียน: เห็นเฉพาะรายชื่อและปุ่มอัปโหลดรูป — รูปแบบบัตรกลุ่มโรงเรียนเป็นผู้กำหนด */
     const tpl=$('#cdTplCard'); if(tpl) tpl.style.display = isSchool? 'none':'';
     const sv=$('#cdSaveTplBtn'); if(sv) sv.style.display = isSchool? 'none':'';
-    const pb=$('#cdPrintBtn');   if(pb) pb.style.display = isSchool? 'none':'';
+    /* โรงเรียนพิมพ์บัตรของนักเรียนตนเองได้ ตามรูปแบบที่กลุ่มโรงเรียนกำหนดไว้ */
     const lt=$('#cdListTitle');
     if(lt) lt.textContent = isSchool? 'รายชื่อ และ 📷 อัปโหลดรูปถ่ายรายคน'
                                     : '② รายชื่อ และ 📷 อัปโหลดรูปถ่ายรายคน';
-    const pm=$('#cdPerm'); if(pm && isSchool) pm.innerHTML='';
+
     $('#cdTabs').innerHTML=(isSchool?['student','coach']:['student','coach','judge','staff']).map(t=>
       `<button class="tab ${t===CURCARD?'on':''}" onclick="pickCard(this,'${t}')">${TYPE_TH[t]}</button>`).join('');
     loadCardTpl();
@@ -5223,12 +5224,29 @@ function renderCardList(){
   api('listCardPeople',{scope:SCOPE, type:CURCARD, q:$('#cd_q').value.trim(),
       school_smis:(CURCARD==='student'||CURCARD==='coach')?$('#cd_school').value:''}).then(r=>{
     CARDPEOPLE=r.items;
-    const withPhoto=r.items.filter(x=>x.photo_url).length;
-    $('#cdCount').innerHTML='ทั้งหมด <b>'+r.total+'</b> คน · มีรูปแล้ว '+withPhoto+
-      (r.total-withPhoto? ' · <span style="color:var(--bad)">ยังไม่มีรูป '+(r.total-withPhoto)+'</span>':'');
+    /* เลือกรายการแข่งขันที่จะทำบัตร — โรงเรียนที่ส่งหลายรายการจะได้ไล่อัปโหลดทีละรายการ */
+    const sa=$('#cd_act');
+    if(sa){
+      const acts=[], seen={};
+      r.items.forEach(x=>{ const k=String(x.act_id||''); if(!k||seen[k]) return; seen[k]=1;
+        acts.push({id:k, name:(x.detail||k)+(x.round==='DISTRICT'? ' · รอบระดับเขต':'')}); });
+      acts.sort((a,b)=>String(a.name).localeCompare(String(b.name),'th'));
+      const keep=sa.value;
+      sa.innerHTML='<option value="">ทุกรายการแข่งขัน</option>'+
+        acts.map(a=>`<option value="${qq(a.id)}">${qq(a.name)}</option>`).join('');
+      if(keep && acts.some(a=>a.id===keep)) sa.value=keep;
+      sa.style.display=((CURCARD==='student'||CURCARD==='coach') && acts.length)?'':'none';
+    }
+    const pickAct=sa? sa.value : '';
+    const items = pickAct? r.items.filter(x=>String(x.act_id||'')===pickAct) : r.items;
+    CARDVIEW=items;
+    const withPhoto=items.filter(x=>x.photo_url).length;
+    $('#cdCount').innerHTML=(pickAct? 'รายการนี้ ':'ทั้งหมด ')+'<b>'+items.length+'</b> คน · มีรูปแล้ว '+withPhoto+
+      (items.length-withPhoto? ' · <span style="color:var(--bad)">ยังไม่มีรูป '+(items.length-withPhoto)+'</span>':'')+
+      (pickAct? ' <span class="hint">(ทั้งหมด '+r.total+' คน)</span>':'');
     $('#cd_school').style.display=
       ((CURCARD==='student'||CURCARD==='coach') && !(ME&&ME.role==='school'))?'':'none';
-    $('#cdList').innerHTML = r.items.length? r.items.map((x,i)=>`<div class="cardrow">
+    $('#cdList').innerHTML = items.length? items.map((x,i)=>`<div class="cardrow">
         <input type="checkbox" ${CARDSEL[x.kind+'|'+x.id]?'checked':''} onchange="cdSel('${x.kind}','${x.id}',this.checked)">
         ${x.photo_url? `<img class="pv" src="${imgSrc(x.photo_url)}">` : '<div class="pv none">👤</div>'}
         <div style="flex:1;min-width:0"><b>${qq(x.name)}</b>${
@@ -5262,11 +5280,12 @@ function cardEmpty(){
 function cdSel(kind,id,on){ const k=kind+'|'+id; if(on) CARDSEL[k]=1; else delete CARDSEL[k]; }
 function cdToggleAll(){
   const on=$('#cdAll').checked;
-  CARDPEOPLE.forEach(x=>{ const k=x.kind+'|'+x.id; if(on) CARDSEL[k]=1; else delete CARDSEL[k]; });
+  (CARDVIEW.length? CARDVIEW : CARDPEOPLE).forEach(x=>{ const k=x.kind+'|'+x.id;
+    if(on) CARDSEL[k]=1; else delete CARDSEL[k]; });
   renderCardList();
 }
 function uploadPhoto(i){
-  const it=CARDPEOPLE[i]; if(!it) return;
+  const it=(CARDVIEW.length? CARDVIEW : CARDPEOPLE)[i]; if(!it) return;
   pickImage(700, async(url,info)=>{
     try{
       const r=await uploadImage(url,'photo-'+it.id);
@@ -5277,8 +5296,9 @@ function uploadPhoto(i){
 }
 function printCards(){
   if(printLock('card_open','บัตรประจำตัว')) return;
-  const sel=CARDPEOPLE.filter(x=>CARDSEL[x.kind+'|'+x.id]);
-  const list=sel.length? sel : CARDPEOPLE;
+  const base=CARDVIEW.length? CARDVIEW : CARDPEOPLE;
+  const sel=base.filter(x=>CARDSEL[x.kind+'|'+x.id]);
+  const list=sel.length? sel : base;
   if(!list.length) return alert('ยังไม่มีรายชื่อให้พิมพ์');
   if(!sel.length && !confirm('ยังไม่ได้เลือกรายชื่อ — จะพิมพ์ทั้งหมด '+list.length+' ใบเลยหรือไม่?')) return;
   const t=cardTplForm();
@@ -5287,10 +5307,14 @@ function printCards(){
     html+='<div class="cardsheet">'+list.slice(i,i+4).map(x=>cardHTML(x,t,CARDCFG)).join('')+'</div>';
     n++;
   }
-  $('#cardArea').innerHTML=`<div class="row noprint" style="margin-bottom:10px">
-      <b>ตัวอย่างก่อนพิมพ์ — ${list.length} ใบ · ${n} แผ่น A4</b><span class="sp" style="flex:1"></span>
-      <button class="btn d" onclick="window.print()">🖨️ พิมพ์ / บันทึก PDF</button>
-      <button class="btn g" onclick="document.getElementById('cardArea').innerHTML=''">ปิด</button></div>`+html;
+  $('#cardArea').innerHTML=`<div class="noprint" style="margin-bottom:10px">
+      <div class="row">
+        <b>ตัวอย่างก่อนพิมพ์ — ${list.length} ใบ · ${n} แผ่น A4</b><span class="sp" style="flex:1"></span>
+        <button class="btn d" onclick="window.print()">🖨️ พิมพ์บัตร</button>
+        <button class="btn" onclick="window.print()">⬇ ดาวน์โหลดเป็น PDF</button>
+        <button class="btn g" onclick="document.getElementById('cardArea').innerHTML=''">ปิด</button></div>
+      <div class="hint" style="margin-top:6px">ถ้าต้องการไฟล์ไว้พิมพ์ภายหลัง กด “⬇ ดาวน์โหลดเป็น PDF”
+        แล้วเลือกปลายทางเป็น <b>บันทึกเป็น PDF (Save as PDF)</b> ในหน้าต่างพิมพ์</div></div>`+html;
   $('#cardArea').scrollIntoView({behavior:'smooth'});
 }
 
