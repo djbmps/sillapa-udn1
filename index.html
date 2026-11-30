@@ -1754,7 +1754,10 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
               </div>
             </div>
             <div><label style="font-size:13.8px;font-weight:600">ตัวอย่างบัตร</label>
-              <div id="cdPrev" style="overflow:hidden"></div></div>
+              <div id="cdPrev" style="overflow:hidden"></div>
+              <button class="btn g sm" id="cdApplyAll" onclick="applyCardLayoutAll()"
+                      style="margin-top:10px">📐 ใช้ตำแหน่งนี้กับบัตรทุกประเภท</button>
+              <div class="hint" style="margin-top:5px">คัดลอกเฉพาะตำแหน่ง/ขนาดข้อมูล — ภาพพื้นหลังและข้อความประเภทบัตรของแต่ละประเภทยังคงเดิม</div></div>
           </div></div></div>
 
       <div class="card"><div class="ch"><h3 id="cdListTitle">② รายชื่อ และ 📷 อัปโหลดรูปถ่ายรายคน</h3><span class="sp"></span>
@@ -5139,8 +5142,8 @@ function cardHTML(it,t,cfg){
       ${it.photo_url? `<img src="${imgSrc(it.photo_url)}" alt="">`
         : '<div class="none">ยังไม่มี<br>รูปถ่าย</div>'}</div>
     <div class="l nm" style="top:${t.y_name||61}%">${qq(it.name||'')}</div>
-    <div class="l og" style="top:${t.y_detail||72}%">${qq(cardOrgName(it))}</div>
-    <div class="l dt" style="top:${t.y_org||80}%">${qq(cardActLine(it))}</div>
+    <div class="l og" style="top:${t.y_detail||67}%">${qq(cardOrgName(it))}</div>
+    <div class="l dt" style="top:${t.y_org||76}%">${qq(cardActLine(it))}</div>
     <div class="role">${t.title_text||''}</div>
     ${num}</div>`;
 }
@@ -5203,7 +5206,7 @@ function loadCardTpl(){
   const t=curCard();
   $('#c_bg').value=t.bg_url||''; $('#c_title').value=t.title_text||TYPE_TH[CURCARD];
   $('#c_yph').value=t.y_photo||26; $('#c_pw').value=t.photo_w||35;
-  $('#c_yn').value=t.y_name||61; $('#c_yd').value=t.y_detail||72; $('#c_yo').value=t.y_org||80;
+  $('#c_yn').value=t.y_name||61; $('#c_yd').value=t.y_detail||67; $('#c_yo').value=t.y_org||76;
   $('#c_no').value=String(t.show_number||'Y');
   bindUploader('cdDrop','c_bg','cdThumb','cdBar',1600,cardPreview);
   if(t.bg_url) showThumb('cdThumb',t.bg_url,null,DEMO()); else $('#cdThumb').style.display='none';
@@ -5218,8 +5221,8 @@ function cardTplForm(){
   const t=Object.assign({},curCard());
   t.bg_url=$('#c_bg').value.trim(); t.title_text=$('#c_title').value;
   t.y_photo=Number($('#c_yph').value)||26; t.photo_w=Number($('#c_pw').value)||35;
-  t.y_name=Number($('#c_yn').value)||61; t.y_detail=Number($('#c_yd').value)||72;
-  t.y_org=Number($('#c_yo').value)||80; t.show_number=$('#c_no').value;
+  t.y_name=Number($('#c_yn').value)||61; t.y_detail=Number($('#c_yd').value)||67;
+  t.y_org=Number($('#c_yo').value)||76; t.show_number=$('#c_no').value;
   t.recipient_type=CURCARD; t.active='Y';
   return t;
 }
@@ -5230,6 +5233,28 @@ function cardPreview(){
   $('#cdPrev').innerHTML=`<div style="transform:scale(${sc});transform-origin:top left;width:${cw}px">
     ${cardHTML(CARD_SAMPLE[CURCARD],t,CARDCFG)}</div>`;
   $('#cdPrev').style.height=Math.round(559*sc+8)+'px';
+}
+/** ใช้ตำแหน่งข้อมูลชุดนี้กับบัตรทุกประเภทในระดับนี้ · ผู้ดูแลเขตเลือกใช้กับทุกกลุ่มได้ */
+async function applyCardLayoutAll(){
+  if(!ME) return alert('กรุณาเข้าสู่ระบบก่อน');
+  const t=cardTplForm();
+  const layout={y_photo:t.y_photo, photo_w:t.photo_w, y_name:t.y_name,
+                y_detail:t.y_detail, y_org:t.y_org, show_number:t.show_number};
+  const dist = ME.role==='district_admin';
+  let all='N';
+  if(dist){
+    all = confirm('ใช้ตำแหน่งนี้กับ “ทุกกลุ่มโรงเรียนและระดับเขต” ด้วยหรือไม่?\n\n'+
+      'กด ตกลง = ทุกระดับทุกประเภท\nกด ยกเลิก = เฉพาะระดับที่เปิดอยู่ ('+
+      (SCOPE==='ALL'? districtName() : groupName(SCOPE))+')')? 'Y':'N';
+  } else if(!confirm('ใช้ตำแหน่งนี้กับบัตรทุกประเภทของ '+groupName(SCOPE)+' ?')) return;
+  const btn=event&&event.currentTarget; const done=btn? btnBusy(btn,'กำลังตั้งค่า…') : ()=>{};
+  try{
+    const r=await api('applyCardLayout',{scope:SCOPE, all:all, layout:layout});
+    CARDCFG=await api('cardConfig',{scope:SCOPE}); loadCardTpl();
+    alert('ตั้งค่าตำแหน่งบัตรแล้ว\nปรับแม่แบบเดิม '+r.changed+' แบบ'+(r.added? '\nสร้างแม่แบบใหม่ '+r.added+' แบบ':'')+
+      (r.all==='Y'? '\n(ใช้กับทุกกลุ่มและระดับเขต)':''));
+  }catch(e){ alert(e.message); }
+  done();
 }
 async function saveCardTpl(){
   if(!ME) return alert('กรุณาเข้าสู่ระบบก่อน');
