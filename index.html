@@ -1768,6 +1768,8 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
             <span class="hint" id="cdCount"></span>
           </div>
           <div style="max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:10px" id="cdList"></div>
+          <!-- แถบปุ่มใต้รายชื่อ — เลือกแล้วทำอะไรต่อ ให้เห็นตรงจุดที่กำลังทำงาน -->
+          <div id="cdBar" style="margin-top:12px"></div>
         </div></div>
       <div id="cardArea" class="printarea" style="margin-top:16px;overflow:auto"></div>
     </section>
@@ -5255,6 +5257,7 @@ function renderCardList(){
         <button class="btn g sm" onclick="uploadPhoto(${i})">${x.photo_url?'เปลี่ยนรูป':'📷 อัปโหลดรูป'}</button>
       </div>`).join('')
       : cardEmpty();
+    cdDrawBar();
   });
 }
 /** อธิบายให้ชัดว่าทำไมยังไม่มีปุ่มอัปโหลดรูป และต้องไปเพิ่มรายชื่อที่ไหนก่อน */
@@ -5277,7 +5280,24 @@ function cardEmpty(){
     ${m[3]? `<button class="btn" style="margin-top:14px" onclick="go('${m[3]}')">${m[2]}</button>`:''}
   </div>`;
 }
-function cdSel(kind,id,on){ const k=kind+'|'+id; if(on) CARDSEL[k]=1; else delete CARDSEL[k]; }
+function cdSel(kind,id,on){ const k=kind+'|'+id; if(on) CARDSEL[k]=1; else delete CARDSEL[k]; cdDrawBar(); }
+/** แถบสรุป “เลือกไว้กี่คน · จะทำอะไรต่อ” ใต้ตารางรายชื่อ */
+function cdDrawBar(){
+  const bar=$('#cdBar'); if(!bar) return;
+  const base=CARDVIEW.length? CARDVIEW : CARDPEOPLE;
+  const n=base.filter(x=>CARDSEL[x.kind+'|'+x.id]).length;
+  if(!base.length){ bar.innerHTML=''; return; }
+  bar.innerHTML = n
+    ? `<div class="row" style="align-items:center;background:var(--line-2);padding:10px 12px;border-radius:11px">
+         <b>เลือกไว้ ${n} คน</b><span class="hint">· ${Math.ceil(n/4)} แผ่น A4</span>
+         <span class="sp" style="flex:1"></span>
+         <button class="btn g sm" onclick="CARDSEL={};renderCardList()">ล้างการเลือก</button>
+         <button class="btn" onclick="printCards()">👁️ ดูตัวอย่าง / พิมพ์บัตรที่เลือก</button></div>`
+    : `<div class="row" style="align-items:center;padding:4px 2px">
+         <span class="hint">ติ๊กเลือกรายชื่อที่ต้องการ แล้วกดปุ่มทางขวาเพื่อดูตัวอย่างและพิมพ์บัตร</span>
+         <span class="sp" style="flex:1"></span>
+         <button class="btn g sm" onclick="printCards()">👁️ ดูตัวอย่างทั้งหมดในรายการนี้ (${base.length} ใบ)</button></div>`;
+}
 function cdToggleAll(){
   const on=$('#cdAll').checked;
   (CARDVIEW.length? CARDVIEW : CARDPEOPLE).forEach(x=>{ const k=x.kind+'|'+x.id;
