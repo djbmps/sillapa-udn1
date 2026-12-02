@@ -2039,6 +2039,7 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
         <div class="ch"><h3>คำขอเป็นผู้ดูแลระบบของกลุ่มโรงเรียน</h3><span class="sp"></span>
           <span id="gaBadge"></span>
           <button class="btn g sm" onclick="copyAdmApplyLink()">🔗 คัดลอกลิงก์แบบฟอร์ม</button>
+          <button class="btn g sm" onclick="openAdmApplyList()">👁️ หน้าดูรายชื่อที่ส่งมา</button>
           <button class="btn g sm" onclick="loadGroupAdminApply()">รีเฟรช</button></div>
         <div class="cb">
           <div class="hint" style="margin-bottom:10px">รายชื่อที่กลุ่มโรงเรียนส่งมาจากแบบฟอร์ม
@@ -6306,12 +6307,13 @@ function renderAdmins(){
 }
 /* ---------- คำขอเป็นผู้ดูแลกลุ่มโรงเรียน ---------- */
 let GAREQ=[];
-function admApplyLink(){ return location.origin+location.pathname.replace(/[^/]*$/,'')+'admin-apply.html'; }
+function admApplyLink(f){ return location.origin+location.pathname.replace(/[^/]*$/,'')+(f||'admin-apply.html'); }
 function copyAdmApplyLink(){
   const u=admApplyLink();
   try{ navigator.clipboard.writeText(u); toast('คัดลอกลิงก์แบบฟอร์มแล้ว'); }
   catch(e){ prompt('ลิงก์แบบฟอร์มแจ้งรายชื่อผู้ดูแลกลุ่ม', u); }
 }
+function openAdmApplyList(){ window.open(admApplyLink('admin-apply-list.html'),'_blank'); }
 function loadGroupAdminApply(){
   const box=$('#gaTbl'); if(!box) return;
   api('listGroupAdminApply',{}).then(r=>{
