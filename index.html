@@ -1760,7 +1760,9 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
               <div class="hint" style="margin-top:5px">คัดลอกเฉพาะตำแหน่ง/ขนาดข้อมูล — ภาพพื้นหลังและข้อความประเภทบัตรของแต่ละประเภทยังคงเดิม</div></div>
           </div></div></div>
 
-      <div class="card"><div class="ch"><h3 id="cdListTitle">② รายชื่อ และ 📷 อัปโหลดรูปถ่ายรายคน</h3><span class="sp"></span>
+      <!-- รูปถ่ายนักเรียน/ครูผู้ฝึกสอน เป็นหน้าที่ของโรงเรียน — ระดับเขตจึงไม่เห็นการ์ดนี้ในสองประเภทนั้น -->
+      <div id="cdListNote" style="display:none"></div>
+      <div class="card" id="cdListCard"><div class="ch"><h3 id="cdListTitle">② รายชื่อ และ 📷 อัปโหลดรูปถ่ายรายคน</h3><span class="sp"></span>
         <label style="font-size:13.8px"><input type="checkbox" id="cdAll" onchange="cdToggleAll()"> เลือกทั้งหมดในหน้านี้</label></div>
         <div class="cb">
           <div class="row" style="margin-bottom:11px">
@@ -5176,7 +5178,9 @@ function renderCards(){
     ? (ME.name||'โรงเรียนของท่าน')+' · อัปโหลดรูปถ่ายนักเรียนและครูผู้ฝึกสอนของโรงเรียน'
       +' · รูปแบบบัตรกลุ่มโรงเรียนเป็นผู้กำหนด'
     : (SCOPE==='ALL'?'ระดับเขต':groupName(SCOPE))+
-      ' · บัตรขนาด A6 พิมพ์ได้ 4 ใบต่อกระดาษ A4 หนึ่งแผ่น · อัปโหลดรูปถ่ายรายคนได้ในตารางรายชื่อด้านล่าง';
+      ' · บัตรขนาด A6 พิมพ์ได้ 4 ใบต่อกระดาษ A4 หนึ่งแผ่น'+
+      (SCOPE==='ALL'? ' · อัปโหลดรูปถ่ายได้เฉพาะคณะกรรมการตัดสินและคณะกรรมการดำเนินงาน'
+                    : ' · อัปโหลดรูปถ่ายรายคนได้ในตารางรายชื่อด้านล่าง');
   $('#cdPerm').innerHTML=permNote('card_open','บัตรประจำตัว');
   api('cardConfig',{scope:SCOPE}).then(cc=>{
     CARDCFG=cc;
@@ -5194,6 +5198,7 @@ function renderCards(){
     $('#cdTabs').innerHTML=(isSchool?['student','coach']:['student','coach','judge','staff']).map(t=>
       `<button class="tab ${t===CURCARD?'on':''}" onclick="pickCard(this,'${t}')">${TYPE_TH[t]}</button>`).join('');
     loadCardTpl();
+    cdListVis();
     const sc=$('#cd_school');
     if(!sc.options.length){
       sc.innerHTML='<option value="">ทุกโรงเรียน</option>'+
@@ -5203,7 +5208,24 @@ function renderCards(){
   });
 }
 function pickCard(el,t){ $$('#cdTabs .tab').forEach(x=>x.classList.remove('on')); el.classList.add('on');
-  CURCARD=t; CARDSEL={}; loadCardTpl(); renderCardList(); }
+  CURCARD=t; CARDSEL={}; loadCardTpl(); cdListVis(); renderCardList(); }
+/** รูปถ่ายนักเรียนและครูผู้ฝึกสอนเป็นหน้าที่ของโรงเรียน
+ *  ระดับเขตจึงไม่ต้องเห็นรายชื่อสองประเภทนี้ — เห็นเฉพาะกรรมการตัดสินและคณะกรรมการดำเนินงาน
+ *  ซึ่งเขตเป็นผู้ดูแลรายชื่อและอัปโหลดรูปเอง */
+function cdListHidden(){
+  return SCOPE==='ALL' && !(ME&&ME.role==='school') && (CURCARD==='student'||CURCARD==='coach');
+}
+function cdListVis(){
+  const hide=cdListHidden();
+  const card=$('#cdListCard'); if(card) card.style.display = hide? 'none':'';
+  const note=$('#cdListNote');
+  if(note){
+    note.style.display = hide? '':'none';
+    if(hide) note.innerHTML='<div class="note i"><span>ℹ️</span><div>'+
+      'รูปถ่าย<b>'+TYPE_TH[CURCARD]+'</b>เป็นหน้าที่ของโรงเรียน ระดับเขตจึงกำหนดได้เฉพาะ<b>รูปแบบบัตร</b>ด้านบน'+
+      '<div class="hint" style="margin-top:4px">บัตรของกรรมการตัดสินและคณะกรรมการดำเนินงาน อัปโหลดรูปและสั่งพิมพ์ได้ที่แท็บด้านบน</div></div></div>';
+  }
+}
 /** แม่แบบบัตรของระดับที่กำลังดูอยู่ — ถ้าระดับนี้ยังไม่ได้ออกแบบเอง ใช้ของเขตเป็นค่าเริ่มต้น */
 function curCard(){
   const list=((CARDCFG&&CARDCFG.templates)||[]).filter(t=>t.recipient_type===CURCARD);
@@ -5279,6 +5301,8 @@ async function saveCardTpl(){
   }catch(e){ alert(e.message); }
 }
 function renderCardList(){
+  /* ระดับเขตไม่เห็นรายชื่อนักเรียน/ครูผู้ฝึกสอน จึงไม่ต้องเรียกข้อมูลให้เสียเวลา */
+  if(cdListHidden()){ CARDPEOPLE=[]; CARDVIEW=[]; return; }
   api('listCardPeople',{scope:SCOPE, type:CURCARD, q:$('#cd_q').value.trim(),
       school_smis:(CURCARD==='student'||CURCARD==='coach')?$('#cd_school').value:''}).then(r=>{
     CARDPEOPLE=r.items;
