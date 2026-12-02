@@ -5510,13 +5510,15 @@ function drawJudgeOv(){
 function jgDrawNote(){
   const box=$('#jgNote'); if(!box) return;
   const dist=(SCOPE==='ALL'), isDistAdmin=!!(ME&&ME.role==='district_admin');
-  const mine=JUDGES.filter(j=>String(j.group_code||'')!=='ALL').length;
-  const central=JUDGES.length-mine;
+  /* ทำเนียบของแต่ละระดับแยกขาดจากกัน — กลุ่มบริหารรายชื่อของกลุ่มเอง ไม่ปนกับของเขต */
   const how = dist
     ? 'รายชื่อในทำเนียบมาได้ 2 ทาง — ① ผู้สมัครที่ <b>ผ่านคุณสมบัติ</b> จากเมนู “รับสมัครคณะกรรมการตัดสิน” แล้วกดปุ่ม <b>ส่งผู้ผ่านเข้าทำเนียบกรรมการ</b> · ② เพิ่มเองด้วยปุ่ม <b>+ เพิ่มกรรมการ</b>'
-    : 'รายชื่อที่นี่มี 2 ส่วน — ① <b>กรรมการกลางของเขต</b> ที่เขตบรรจุจากระบบรับสมัคร (ทุกกลุ่มใช้ร่วมกัน) ขณะนี้ '+central+' คน · ② <b>กรรมการที่กลุ่มเพิ่มเอง</b> ด้วยปุ่ม “+ เพิ่มกรรมการ” ขณะนี้ '+mine+' คน';
+    : 'ทำเนียบนี้เป็น<b>ของ'+groupName(SCOPE)+'โดยเฉพาะ</b> กลุ่มบริหารรายชื่อเอง ไม่ดึงรายชื่อของเขตมาปน'
+      +' — ขณะนี้ '+JUDGES.length+' คน · เพิ่มได้ด้วยปุ่ม <b>+ เพิ่มกรรมการ</b> หรือ <b>นำเข้ารายชื่อจาก Excel</b>';
   box.innerHTML='<div class="note i"><span>ℹ️</span><div>'+how+
-    '<div class="hint" id="jgApplyStat" style="margin-top:6px">กำลังตรวจสถานะระบบรับสมัคร…</div></div></div>';
+    (dist? '<div class="hint" id="jgApplyStat" style="margin-top:6px">กำลังตรวจสถานะระบบรับสมัคร…</div>':'')+
+    '</div></div>';
+  if(!dist) return;        /* สถานะระบบรับสมัครเป็นเรื่องของเขต กลุ่มไม่ต้องเห็น */
   api('judgeApplyConfig',{}).then(r=>{
     const st=r.stats, w=r.window||{}, el=$('#jgApplyStat'); if(!el) return;
     if(!st){ el.textContent=''; return; }
