@@ -2034,6 +2034,20 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
         </div>
         <div class="cb" style="padding:0"><div style="overflow:auto"><table id="adTbl"></table></div></div></div>
 
+      <!-- คำขอเป็นผู้ดูแลกลุ่มโรงเรียน — ส่งมาจากหน้า admin-apply.html -->
+      <div class="card" id="gaCard" style="margin-top:14px;display:none">
+        <div class="ch"><h3>คำขอเป็นผู้ดูแลระบบของกลุ่มโรงเรียน</h3><span class="sp"></span>
+          <span id="gaBadge"></span>
+          <button class="btn g sm" onclick="copyAdmApplyLink()">🔗 คัดลอกลิงก์แบบฟอร์ม</button>
+          <button class="btn g sm" onclick="loadGroupAdminApply()">รีเฟรช</button></div>
+        <div class="cb">
+          <div class="hint" style="margin-bottom:10px">รายชื่อที่กลุ่มโรงเรียนส่งมาจากแบบฟอร์ม
+            <b>admin-apply.html</b> (กลุ่มละ 2 คน) · กด “สร้างบัญชี” แล้วระบบจะตั้งชื่อผู้ใช้และรหัสผ่านให้
+            นำไปแจ้งกลับทางอีเมล/เบอร์โทรที่กรอกไว้</div>
+          <div id="gaMsg" style="margin-bottom:10px"></div>
+          <div style="overflow:auto"><table id="gaTbl"></table></div>
+        </div></div>
+
       <div class="card" id="rqCard" style="margin-top:14px">
         <div class="ch"><h3 id="rqTitle">คำขอรีเซ็ตรหัสผ่านจากกลุ่มโรงเรียน</h3><span class="sp"></span>
           <label id="rqIncWrap" style="display:none;gap:7px;align-items:center;font-size:14.3px;cursor:pointer">
@@ -6275,7 +6289,10 @@ function renderAdmins(){
   const rq=$('#rqCard'); if(rq) rq.style.display = isOwner()? '' : 'none';
   const at=$('#adTools'); if(at) at.style.display = isOwner()? '' : 'none';
   adBuildLevels();
-  if(isOwner()){ searchAccounts(); loadResetRequests(); }
+  const ga=$('#gaCard');
+  if(ga) ga.style.display = (ME && ME.role==='district_admin' && isOwner())? '':'none';
+  if(isOwner()){ searchAccounts(); loadResetRequests();
+    if(ME && ME.role==='district_admin') loadGroupAdminApply(); }
   $('#adSub').textContent = (ME&&ME.role==='group_admin')
     ? 'ผู้ดูแลของ '+groupName(ME.scope)
     : 'ผู้ดูแลระดับเขตและระดับกลุ่มทั้งหมด';
@@ -6287,6 +6304,58 @@ function renderAdmins(){
   api('listAdmins',{}).then(r=>{ ADMINS=r.items||[]; drawAdmins(); })
     .catch(e=>{ $('#adSub').textContent='โหลดไม่สำเร็จ: '+e.message; });
 }
+/* ---------- คำขอเป็นผู้ดูแลกลุ่มโรงเรียน ---------- */
+let GAREQ=[];
+function admApplyLink(){ return location.origin+location.pathname.replace(/[^/]*$/,'')+'admin-apply.html'; }
+function copyAdmApplyLink(){
+  const u=admApplyLink();
+  try{ navigator.clipboard.writeText(u); toast('คัดลอกลิงก์แบบฟอร์มแล้ว'); }
+  catch(e){ prompt('ลิงก์แบบฟอร์มแจ้งรายชื่อผู้ดูแลกลุ่ม', u); }
+}
+function loadGroupAdminApply(){
+  const box=$('#gaTbl'); if(!box) return;
+  api('listGroupAdminApply',{}).then(r=>{
+    GAREQ=(r.items||[]).slice().sort((a,b)=>
+      String(a.group_code).localeCompare(String(b.group_code),'th') || Number(a.seq)-Number(b.seq));
+    const wait=GAREQ.filter(x=>String(x.status)!=='สร้างบัญชีแล้ว').length;
+    const bd=$('#gaBadge');
+    if(bd) bd.innerHTML = GAREQ.length
+      ? '<span class="pill '+(wait?'w':'ok')+'">'+(wait? 'รอสร้างบัญชี '+wait+' คน' : 'สร้างบัญชีครบแล้ว')+'</span>'
+      : '<span class="hint">ยังไม่มีคำขอ</span>';
+    const head=['กลุ่มโรงเรียน','คนที่','ชื่อ-สกุล','ตำแหน่ง','โรงเรียน','ติดต่อ','สถานะ','จัดการ'];
+    tbl(box, head, GAREQ.map((x,i)=>{
+      const done=String(x.status)==='สร้างบัญชีแล้ว';
+      return `<tr><td><b>${qq(x.group_name||x.group_code)}</b></td>
+        <td class="num">${qq(x.seq)}</td>
+        <td>${qq((x.prefix||'')+x.name)}</td><td>${qq(x.position||'')}</td>
+        <td>${qq(cleanName(x.school||''))}</td>
+        <td class="hint">${qq(x.phone||'')}<br>${qq(x.email||'')}</td>
+        <td>${done? '<span class="pill ok">สร้างบัญชีแล้ว</span><div class="hint">'+qq(x.username||'')+'</div>'
+                  : '<span class="pill w">รอพิจารณา</span>'}</td>
+        <td style="white-space:nowrap">${done? ''
+          : `<button class="btn sm" onclick="approveGroupAdmin('${qq(x.req_id)}')">สร้างบัญชี</button> `}
+          <button class="btn g sm" onclick="delGroupAdminApply('${qq(x.req_id)}')">ลบ</button></td></tr>`;
+    }).join('') || `<tr><td colspan="${head.length}" style="padding:22px;text-align:center;color:var(--ink-3)">
+      ยังไม่มีกลุ่มใดส่งรายชื่อเข้ามา — ส่งลิงก์แบบฟอร์มให้กลุ่มโรงเรียนได้จากปุ่มด้านบน</td></tr>`);
+  }).catch(e=>{ $('#gaMsg').innerHTML='<div class="note b"><span>⚠️</span><div>'+qq(e.message)+'</div></div>'; });
+}
+async function approveGroupAdmin(id){
+  const x=GAREQ.find(r=>String(r.req_id)===String(id))||{};
+  if(!confirm('สร้างบัญชีผู้ดูแลกลุ่มให้ "'+((x.prefix||'')+x.name)+'" ของ '+(x.group_name||x.group_code)+' ?')) return;
+  try{
+    const r=await api('approveGroupAdmin',{req_id:id});
+    $('#gaMsg').innerHTML='<div class="note g"><span>✅</span><div><b>สร้างบัญชีแล้ว</b> — '+qq(r.name)+
+      '<div style="margin-top:6px;font-size:18.3px">ชื่อผู้ใช้ <b>'+qq(r.username)+'</b> · รหัสผ่าน <b>'+qq(r.pass_code)+'</b></div>'+
+      '<div class="hint" style="margin-top:4px">บันทึกไว้แล้วแจ้งกลับให้เจ้าตัว · ดูซ้ำได้ที่ตารางบัญชีด้านบน</div></div></div>';
+    loadGroupAdminApply(); searchAccounts();
+  }catch(e){ alert(e.message); }
+}
+async function delGroupAdminApply(id){
+  if(!confirm('ลบคำขอนี้?')) return;
+  try{ await api('deleteGroupAdminApply',{req_id:id}); loadGroupAdminApply(); }
+  catch(e){ alert(e.message); }
+}
+
 function permChips(a){
   if(a.is_owner==='Y') return '<span class="pill i">ทุกเมนู</span>';
   const ks=String(a.perms||'').split(',').map(x=>x.trim()).filter(Boolean);
