@@ -1335,8 +1335,14 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
         <span class="hint">สำหรับกลุ่มที่แข่งเสร็จนอกระบบแล้ว</span></div>
         <div class="cb">
           <div class="hint" style="margin-bottom:10px">ดาวน์โหลดแม่แบบที่เติมรหัสรายการ รายชื่อโรงเรียน
-            และใบสมัครที่มีอยู่แล้วมาให้ครบ → กรอกเฉพาะช่อง <b>คะแนน</b> → อัปกลับขึ้นระบบ
-            ระบบจะเรียงอันดับและตัดเหรียญตามเกณฑ์เขตให้เอง</div>
+            และใบสมัครที่มีอยู่แล้วมาให้ครบ → กรอกช่อง <b>คะแนน</b> และติ๊กช่อง <b>ตัวแทนเข้าเขต</b>
+            → อัปกลับขึ้นระบบ ระบบจะเรียงอันดับ ตัดเหรียญ และโอนตัวแทนขึ้นรอบระดับเขตให้เอง</div>
+          <div class="row" style="margin-bottom:10px">
+            <select id="imResGroup" onchange="resClear()" style="display:none;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff;max-width:320px"></select>
+            <label style="display:flex;gap:8px;align-items:center;font-size:14.8px;cursor:pointer">
+              <input type="checkbox" id="imResPromote" checked style="width:17px;height:17px">
+              โอนตัวแทนขึ้นรอบระดับเขตให้เลย</label>
+          </div>
           <div class="row">
             <button class="btn g sm" onclick="resTemplate()">⬇ ดาวน์โหลดแม่แบบผลการแข่งขัน</button>
             <button class="btn g sm" onclick="document.getElementById('im_res').click()">📤 เลือกไฟล์ผลการแข่งขัน</button>
@@ -9678,6 +9684,7 @@ async function unlockScoresNow(){
 
 /* ---------- ประกาศผล ---------- */
 function renderPublish(){
+  resFillGroups();
   const actId=$('#pbAct').value; if(!actId) return;
   scLoadLock(actId,'pbLock').then(()=>{
     const b=$('#pbBtn'); if(!b) return;
@@ -9716,8 +9723,29 @@ async function publishAct(){
    สำหรับกลุ่มที่จัดแข่งเสร็จนอกระบบ — ส่งผลขึ้นระบบทีเดียวทั้งกลุ่ม
    แม่แบบเติมใบสมัครที่มีอยู่แล้วมาให้ จึงเหลือกรอกแค่ช่องคะแนน */
 const RES_HEAD=['กลุ่มสาระ','รหัสรายการ (ห้ามแก้)','รายการแข่งขัน','ระดับชั้น',
-  'รหัส SMIS (ห้ามแก้)','โรงเรียน','รายชื่อนักเรียน (คั่นด้วย ,)','ครูผู้ฝึกสอน (คั่นด้วย ,)','คะแนน (0-100)'];
+  'รหัส SMIS (ห้ามแก้)','โรงเรียน','รายชื่อนักเรียน (คั่นด้วย ,)','ครูผู้ฝึกสอน (คั่นด้วย ,)',
+  'คะแนน (0-100)','ตัวแทนเข้าเขต (ใส่ 1)'];
 let RES_FILE=[];
+/** รอบที่กำลังนำเข้า — ระดับเขตต้องเลือกกลุ่มก่อน เพราะเขตนำเข้าแทนกลุ่มได้ทุกกลุ่ม */
+function resRound(){
+  const sel=$('#imResGroup');
+  if(SCOPE!=='ALL') return SCOPE;
+  return (sel && sel.value) ? sel.value : '';
+}
+function resClear(){
+  RES_FILE=[]; const b=$('#imResPrev'); if(b) b.innerHTML='';
+  const m=$('#im_resmsg'); if(m) m.textContent='';
+}
+/** เขตเลือกกลุ่มที่จะนำเข้าแทน — กลุ่มโรงเรียนไม่ต้องเลือก ใช้กลุ่มตนเองเสมอ */
+function resFillGroups(){
+  const sel=$('#imResGroup'); if(!sel) return;
+  if(SCOPE!=='ALL'){ sel.style.display='none'; return; }
+  sel.style.display='';
+  if(!sel.options.length){
+    sel.innerHTML='<option value="">— เลือกกลุ่มโรงเรียนที่จะนำเข้าแทน —</option>'+
+      (DB.groups||[]).map(g=>`<option value="${qq(g.group_code)}">${qq(g.group_name)}</option>`).join('');
+  }
+}
 const resName=x=>String(x==null?'':x).replace(/\s+/g,' ').trim();
 function resStu(s){ return resName([s.prefix,s.first_name,s.last_name].filter(Boolean).join(' ')); }
 function resCoach(c){ return resName([c.prefix,(c.name||'')].filter(Boolean).join(' ')); }
@@ -9726,8 +9754,10 @@ async function resTemplate(){
   const btn=event&&event.currentTarget;
   const done=btn? btnBusy(btn,'กำลังสร้างไฟล์…') : ()=>{};
   try{
+    const grp=resRound();
+    if(SCOPE==='ALL' && !grp) throw new Error('กรุณาเลือกกลุ่มโรงเรียนที่จะนำเข้าแทนก่อน');
     const XL=await loadXlsx();
-    const ent=await api('listEntries',{group:entryRound()});
+    const ent=await api('listEntries',{group:grp});
     const A={}; (DB.activities||[]).forEach(a=>A[a.act_id]=a);
     const rows=ent.slice().sort((a,b)=>{
       const x=A[a.act_id]||{}, y=A[b.act_id]||{};
@@ -9737,11 +9767,11 @@ async function resTemplate(){
     }).map(e=>{ const a=A[e.act_id]||{};
       return [a.category||'', e.act_id, cleanTxt(a.act_name||''), a.level||'',
         String(e.school_smis), cleanTxt(schoolName(e.school_smis)),
-        (e.students||[]).map(resStu).join(', '), (e.coaches||[]).map(resCoach).join(', '), ''];
+        (e.students||[]).map(resStu).join(', '), (e.coaches||[]).map(resCoach).join(', '), '', ''];
     });
     const aoa=[RES_HEAD, ...rows];
     /* เผื่อแถวว่างไว้ให้กรอกทีมที่ยังไม่ได้สมัครในระบบ */
-    for(let i=0;i<15;i++) aoa.push(['','','','','','','','','']);
+    for(let i=0;i<40;i++) aoa.push(['','','','','','','','','','']);
 
     const acts=(DB.activities||[]).slice().sort((a,b)=>
       String(a.category||'').localeCompare(String(b.category||''),'th'));
@@ -9749,19 +9779,21 @@ async function resTemplate(){
       ...acts.map(a=>[a.act_id,a.category||'',cleanTxt(a.act_name||''),a.level||'',
         (a.team_min===a.team_max? a.team_min : a.team_min+'–'+a.team_max)+' คน'])];
     const sch=[['รหัส SMIS','โรงเรียน','กลุ่มโรงเรียน'],
-      ...schoolsOf(SCOPE).map(s=>[String(s.smis),cleanTxt(s.school_name),groupName(s.group_code)])];
-    const tips=[['วิธีใช้ไฟล์นำเข้าผลการแข่งขัน'],[''],
+      ...schoolsOf(grp||SCOPE).map(s=>[String(s.smis),cleanTxt(s.school_name),groupName(s.group_code)])];
+    const tips=[['วิธีใช้ไฟล์นำเข้าผลการแข่งขัน — '+groupName(grp||SCOPE)],[''],
       ['1) แถวที่ระบบเติมมาให้ คือทีมที่สมัครไว้ในระบบแล้ว — กรอกเฉพาะช่อง “คะแนน”'],
       ['2) ทีมที่แข่งจริงแต่ยังไม่ได้สมัครในระบบ ให้กรอกเพิ่มในแถวว่างด้านล่าง'],
       ['   ต้องมี รหัสรายการ · รหัส SMIS · รายชื่อนักเรียน (คั่นชื่อด้วยเครื่องหมาย ,) · คะแนน'],
       ['3) ห้ามแก้คอลัมน์ “รหัสรายการ” และ “รหัส SMIS” เพราะระบบใช้จับคู่'],
       ['4) แถวที่ไม่ได้กรอกคะแนน ระบบจะข้ามให้เอง'],
       ['5) ระบบเรียงอันดับจากคะแนนมากไปน้อย คะแนนเท่ากันได้อันดับเท่ากัน'],
-      ['6) เกณฑ์เหรียญใช้ค่าของเขต — ทอง '+(DB.config&&DB.config.medal_gold||80)+
+      ['6) ทีมที่เป็น “ตัวแทนเข้าเขต” ให้ใส่เลข 1 ในคอลัมน์สุดท้าย ระบบจะโอนขึ้นรอบระดับเขตให้เลย'],
+      ['   (ทีมที่เคยโอนไปแล้วจะไม่ถูกโอนซ้ำ)'],
+      ['7) เกณฑ์เหรียญใช้ค่าของเขต — ทอง '+(DB.config&&DB.config.medal_gold||80)+
        ' · เงิน '+(DB.config&&DB.config.medal_silver||70)+
        ' · ทองแดง '+(DB.config&&DB.config.medal_bronze||60)+' คะแนนขึ้นไป'],
-      ['7) การนำเข้าจะเขียนทับผลเดิมของรายการนั้นในรอบนี้'],
-      ['8) บันทึกไฟล์เป็น .xlsx แล้วอัปกลับที่ปุ่ม “เลือกไฟล์ผลการแข่งขัน”'],
+      ['8) การนำเข้าจะเขียนทับผลเดิมของรายการนั้นในรอบนี้'],
+      ['9) บันทึกไฟล์เป็น .xlsx แล้วอัปกลับที่ปุ่ม “เลือกไฟล์ผลการแข่งขัน”'],
       ['','']  ,
       ['รหัสรายการและรหัสโรงเรียนดูได้ที่ชีต “รหัสรายการ” และ “รหัสโรงเรียน”']];
     const wb=XL.utils.book_new();
@@ -9776,7 +9808,8 @@ async function resTemplate(){
 
 /** อ่านตารางจากไฟล์ → แถวที่พร้อมส่งเข้าเซิร์ฟเวอร์ */
 function resRows(aoa){
-  const want={act:'รหัสรายการ',smis:'SMIS',stu:'รายชื่อนักเรียน',co:'ครูผู้ฝึกสอน',score:'คะแนน'};
+  const want={act:'รหัสรายการ',smis:'SMIS',stu:'รายชื่อนักเรียน',co:'ครูผู้ฝึกสอน',
+    score:'คะแนน',rep:'ตัวแทน'};
   let hi=-1, col={};
   for(let i=0;i<Math.min(aoa.length,15);i++){
     const row=(aoa[i]||[]).map(x=>String(x==null?'':x).trim());
@@ -9798,13 +9831,15 @@ function resRows(aoa){
     out.push({ line:i+1, act_id:act, school_smis: col.smis!==undefined? r[col.smis] : '',
       students: col.stu!==undefined? split(r[col.stu]) : [],
       coaches:  col.co !==undefined? split(r[col.co])  : [],
-      score: Number(String(sc).replace(/[^0-9.\-]/g,'')) });
+      score: Number(String(sc).replace(/[^0-9.\-]/g,'')),
+      rep: col.rep!==undefined? r[col.rep] : '' });
   }
   return out;
 }
 async function resPickFile(input){
   const f=input.files&&input.files[0]; if(!f) return;
   const msg=$('#im_resmsg');
+  if(SCOPE==='ALL' && !resRound()){ input.value=''; return alert('กรุณาเลือกกลุ่มโรงเรียนที่จะนำเข้าแทนก่อน'); }
   try{
     if(msg) msg.textContent='กำลังอ่านไฟล์…';
     const XL=await loadXlsx();
@@ -9820,16 +9855,18 @@ async function resPreview(){
   if(!RES_FILE.length){ box.innerHTML=''; return; }
   const A={}; (DB.activities||[]).forEach(a=>A[a.act_id]=a);
   let ent=[];
-  try{ ent=await api('listEntries',{group:entryRound()}); }catch(e){ ent=[]; }
+  try{ ent=await api('listEntries',{group:resRound()}); }catch(e){ ent=[]; }
   const have={}; ent.forEach(e=>{ have[e.act_id+'|'+e.school_smis]=1; });
   const bad=[], acts={};
-  let isNew=0, old=0;
+  let isNew=0, old=0, reps=0;
+  const isRep=v=>/^(y|yes|1|true|✓|✔|x|ใช่|ตัวแทน)$/i.test(String(v||'').trim());
   RES_FILE.forEach(r=>{
     const a=A[r.act_id];
     if(!a){ bad.push('แถว '+r.line+': ไม่พบรหัสรายการ '+(r.act_id||'(ว่าง)')); return; }
     if(!String(r.school_smis||'').trim()){ bad.push('แถว '+r.line+': ไม่ได้กรอกรหัส SMIS ของโรงเรียน'); return; }
     if(!isFinite(r.score)||r.score<0||r.score>100){ bad.push('แถว '+r.line+': คะแนนต้องเป็นตัวเลข 0–100'); return; }
     acts[r.act_id]=1;
+    if(isRep(r.rep)) reps++;
     if(have[r.act_id+'|'+r.school_smis]) old++;
     else{
       if(!r.students.length){ bad.push('แถว '+r.line+': ทีมนี้ยังไม่มีใบสมัครในระบบ และไม่ได้กรอกชื่อนักเรียน'); return; }
@@ -9842,6 +9879,8 @@ async function resPreview(){
   box.innerHTML='<div class="note '+(bad.length?'w':'g')+'"><span>'+(bad.length?'⚠️':'✅')+'</span><div>'+
     'พร้อมนำเข้า <b>'+ok+'</b> ทีม ใน '+Object.keys(acts).length+' รายการแข่งขัน · '+
     'ใช้ใบสมัครเดิม '+old+' ทีม · สร้างใบสมัครใหม่ '+isNew+' ทีม'+
+    '<div style="margin-top:4px">ติ๊กเป็น<b>ตัวแทนเข้าเขต</b> '+reps+' ทีม'+
+      (($('#imResPromote')||{}).checked? ' — จะโอนขึ้นรอบระดับเขตให้เลย' : ' — <b>ยังไม่โอน</b> เพราะไม่ได้ติ๊กช่องโอนตัวแทน')+'</div>'+
     (bad.length? '<div class="hint" style="margin-top:6px">ข้ามไป '+bad.length+' แถว:<br>'+
        bad.slice(0,8).map(qq).join('<br>')+(bad.length>8?'<br>… และอีก '+(bad.length-8)+' แถว':'')+'</div>':'')+
     '<div class="hint" style="margin-top:6px">การนำเข้าจะ<b>เขียนทับผลเดิม</b>ของรายการเหล่านี้ในรอบปัจจุบัน</div>'+
@@ -9854,11 +9893,14 @@ async function resImport(){
   const btn=event&&event.currentTarget;
   const done=btn? btnBusy(btn,'กำลังนำเข้า…') : ()=>{};
   try{
-    const r=await api('importGroupResults',{group: SCOPE==='ALL'?'':SCOPE, rows:RES_FILE});
+    const r=await api('importGroupResults',{group: resRound(), rows:RES_FILE,
+      promote: (($('#imResPromote')||{}).checked? 'Y':'N')});
     RES_FILE=[]; $('#imResPrev').innerHTML=''; $('#im_resmsg').textContent='';
     renderPublish(); await refreshPublicViews();
     alert('นำเข้าผลเรียบร้อย\n\nประกาศผลแล้ว '+r.published+' ทีม ใน '+r.activities+' รายการ'+
       '\nใช้ใบสมัครเดิม '+r.matched+' ทีม · สร้างใบสมัครใหม่ '+r.created+' ทีม'+
+      '\nโอนตัวแทนขึ้นระดับเขต '+(r.promoted||0)+' ทีม'+
+      (((r.reps||0)>(r.promoted||0))? ' (อีก '+((r.reps||0)-(r.promoted||0))+' ทีมเคยโอนไปแล้ว)':'')+
       ((r.errors&&r.errors.length)? '\n\nข้ามไป '+r.errors.length+' แถว:\n'+r.errors.slice(0,6).join('\n') : ''));
   }catch(e){ alert(e.message); }
   done();
