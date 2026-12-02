@@ -1328,7 +1328,23 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
       </div>
       <div id="pbWarn"></div>
       <div class="card" style="margin-top:12px"><div class="cb" style="padding:0;overflow:auto"><table id="pbTbl"></table></div></div>
-      
+
+      <!-- กลุ่มที่จัดแข่งเสร็จนอกระบบ — ส่งผลขึ้นระบบทีเดียวด้วยไฟล์ Excel -->
+      <div class="card" id="imResCard" style="margin-top:14px"><div class="ch">
+        <h3>📥 นำเข้าผลการแข่งขันจากไฟล์ Excel</h3><span class="sp"></span>
+        <span class="hint">สำหรับกลุ่มที่แข่งเสร็จนอกระบบแล้ว</span></div>
+        <div class="cb">
+          <div class="hint" style="margin-bottom:10px">ดาวน์โหลดแม่แบบที่เติมรหัสรายการ รายชื่อโรงเรียน
+            และใบสมัครที่มีอยู่แล้วมาให้ครบ → กรอกเฉพาะช่อง <b>คะแนน</b> → อัปกลับขึ้นระบบ
+            ระบบจะเรียงอันดับและตัดเหรียญตามเกณฑ์เขตให้เอง</div>
+          <div class="row">
+            <button class="btn g sm" onclick="resTemplate()">⬇ ดาวน์โหลดแม่แบบผลการแข่งขัน</button>
+            <button class="btn g sm" onclick="document.getElementById('im_res').click()">📤 เลือกไฟล์ผลการแข่งขัน</button>
+            <input type="file" id="im_res" accept=".xlsx,.xls,.csv" style="display:none" onchange="resPickFile(this)">
+            <span class="hint" id="im_resmsg"></span>
+          </div>
+          <div id="imResPrev" style="margin-top:12px"></div>
+        </div></div>
     </section>
 
     <!-- ---------- โอนตัวแทน ---------- -->
@@ -1936,6 +1952,7 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
     <section class="page" id="p-submgr">
       <div class="hd"><div><h2>ขอเปลี่ยนตัวนักเรียน / ครูผู้ฝึกสอน</h2><p id="sbSub"></p></div>
         <span class="sp"></span>
+        <button class="btn g" id="smOnsiteBtn" style="display:none" onclick="subOnsite('')">📝 บันทึกเปลี่ยนตัวหน้างาน</button>
         <button class="btn" id="smNewBtn" onclick="subNew()">+ ยื่นคำขอเปลี่ยนตัว</button></div>
       <div id="smState"></div>
 
@@ -6066,6 +6083,8 @@ function renderSubMgr(){
   const nb=$('#smNewBtn');
   if(nb){ nb.style.display = (subCanFile() && w.open)? '' : 'none';
     nb.textContent = '+ ยื่นคำขอเปลี่ยนตัว'; }
+  /* ปุ่มบันทึกหน้างาน — ใช้ได้ตลอด แม้ปิดระบบรับคำขอแล้ว เพราะการเปลี่ยนตัวหน้างานเกิดหลังปิดเสมอ */
+  const ob=$('#smOnsiteBtn'); if(ob) ob.style.display = subCanOnsite()? '' : 'none';
   $('#smState').innerHTML = w.open
     ? `<div class="note g" style="margin-bottom:12px"><span>🔓</span><div>
         <b>เปิดให้ยื่นคำขอเปลี่ยนตัว</b>${w.open_at?' ตั้งแต่ '+thDateLong(w.open_at):''}${w.close_at?' ถึง '+thDateLong(w.close_at):''}
@@ -6172,16 +6191,39 @@ async function subDecide(ref, status){
 }
 
 /* ---------- แบบฟอร์มยื่นคำขอ (โรงเรียน) ---------- */
-function subCloseForm(){ const b=$('#smFormCard'); if(b) b.style.display='none'; }
-async function subNew(){
-  const w=subWin(); if(!w.open) return alert(w.note||'ขณะนี้ยังไม่เปิดให้ยื่นคำขอ');
+function subCloseForm(){ const b=$('#smFormCard'); if(b) b.style.display='none'; SUB_ONSITE=false; SUB_ACT=''; }
+/* โหมด "เปลี่ยนตัวหน้างาน" — ผู้ดูแลกลุ่ม/เขตคีย์ DOC.5 ที่เขียนด้วยมือกลับเข้าระบบหลังเลิกแข่ง
+   ยื่นและอนุมัติในขั้นตอนเดียว ทำได้แม้ปิดระบบรับคำขอไปแล้ว */
+let SUB_ONSITE=false, SUB_ACT='';
+function subCanOnsite(){ return !!(ME && (ME.role==='district_admin' || ME.role==='group_admin')); }
+async function subOnsite(actId){
+  if(PAGE!=='submgr') go('submgr');
+  if(!subCanOnsite()){
+    alert('บันทึกการเปลี่ยนตัวหน้างานได้เฉพาะผู้ดูแลกลุ่มโรงเรียนหรือผู้ดูแลเขต\nกรุณาเข้าสู่ระบบก่อน');
+    return;
+  }
+  SUB_ACT=String(actId||'');
+  await subNew(true);
+}
+async function subNew(onsite){
+  SUB_ONSITE=!!onsite;
+  if(!SUB_ONSITE) SUB_ACT='';
+  if(!SUB_ONSITE){ const w=subWin(); if(!w.open) return alert(w.note||'ขณะนี้ยังไม่เปิดให้ยื่นคำขอ'); }
   const box=$('#smFormCard'); box.style.display='';
-  $('#smFormTitle').textContent='แบบคำขอเปลี่ยนตัว';
-  box.querySelector('.cb').innerHTML=SUB_FORM_HTML;
+  $('#smFormTitle').textContent = SUB_ONSITE? 'บันทึกการเปลี่ยนตัวหน้างาน (ตามเอกสาร DOC.5)'
+                                            : 'แบบคำขอเปลี่ยนตัว';
+  box.querySelector('.cb').innerHTML=
+    (SUB_ONSITE? `<div class="note i" style="margin-bottom:12px"><span>📝</span><div>
+       คีย์ตามที่เขียนไว้ใน <b>DOC.5</b> หน้างาน — ระบบจะ<b>บันทึกและอนุมัติให้ทันที</b>
+       แล้วสลับชื่อในทีมให้เอง ชื่อบนบัตรประจำตัวและเกียรติบัตรจะตรงกับตัวจริง
+       <div class="hint" style="margin-top:4px">ลายมือชื่อ ผอ. อยู่บนกระดาษ DOC.5 แล้ว จึงไม่ต้องเซ็นซ้ำในระบบ ·
+       ถ้ารายการนี้ประกาศผลไปแล้ว ต้องถอนประกาศผลก่อนจึงบันทึกได้</div></div></div>`:'')
+    +SUB_FORM_HTML;
   $('#sb_entry').innerHTML='<option value="">กำลังโหลดรายการ…</option>';
   SUB_ALL=[];
   try{
     SUB_ALL=await api('listEntries',{group:entryRound()});
+    if(SUB_ACT) SUB_ALL=SUB_ALL.filter(e=>String(e.act_id)===String(SUB_ACT));
   }catch(e){ $('#sb_entry').innerHTML='<option value="">'+e.message+'</option>'; }
   if(subIsSchool()){
     SUB_SMIS=String(ME.scope);
@@ -6263,21 +6305,27 @@ async function subSubmit(){
   if(!v('sb_new'))     return alert('กรุณากรอกชื่อ-สกุลของคนที่ขอเปลี่ยนเข้าแทน');
   if(!v('sb_reason'))  return alert('กรุณากรอกเหตุผลประกอบการขอเปลี่ยนตัว');
   if(!v('sb_signname'))return alert('กรุณากรอกชื่อผู้อำนวยการโรงเรียนผู้ลงนาม');
-  if(sigEmpty('sb_sig'))return alert('กรุณาให้ผู้อำนวยการโรงเรียนลงลายมือชื่อในกรอบก่อนส่งคำขอ');
-  const btnMsg=$('#sbMsg'); if(btnMsg) btnMsg.textContent='กำลังส่งคำขอ…';
+  /* หน้างานมีลายมือชื่อ ผอ. บนกระดาษ DOC.5 อยู่แล้ว จึงไม่บังคับเซ็นซ้ำในระบบ */
+  if(!SUB_ONSITE && sigEmpty('sb_sig'))
+    return alert('กรุณาให้ผู้อำนวยการโรงเรียนลงลายมือชื่อในกรอบก่อนส่งคำขอ');
+  const btnMsg=$('#sbMsg'); if(btnMsg) btnMsg.textContent= SUB_ONSITE?'กำลังบันทึก…':'กำลังส่งคำขอ…';
   try{
-    const sig=await uploadImage(sigData('sb_sig'),'sign-school');
+    const sig=sigEmpty('sb_sig')? null : await uploadImage(sigData('sb_sig'),'sign-school');
     const e=SUB_ENT.find(x=>String(x.entry_id)===String(v('sb_entry')))||{};
-    const saved=await api('saveSub',{sub:{
+    const saved=await api(SUB_ONSITE?'quickSub':'saveSub',{sub:{
       entry_id:v('sb_entry'), act_id:e.act_id||'', group_code:e.group_code||entryRound(),
       school_smis:(subIsSchool()? ME.scope : SUB_SMIS), kind:v('sb_kind')||'นักเรียน',
       old_id:v('sb_old'), old_name:subOldName(), new_name:v('sb_new'), new_info:v('sb_newinfo'),
       reason_type:v('sb_reasontype'), reason:v('sb_reason'),
       doc_url:v('sb_doc'), sign_url:(sig&&sig.url)?sig.url:'',
-      sign_name:v('sb_signname'), sign_pos:v('sb_signpos')}});
+      sign_name:v('sb_signname'), sign_pos:v('sb_signpos'),
+      dec_note: SUB_ONSITE? 'บันทึกการเปลี่ยนตัวหน้างานตามเอกสาร DOC.5' : ''}});
     if(btnMsg) btnMsg.textContent='';
-    alert('ส่งคำขอเรียบร้อย\n\nเลขที่คำขอของท่านคือ '+(saved&&saved.ref_code||'')+
-          '\nติดตามผลได้ที่หน้านี้ หรือหน้า “ขอเปลี่ยนตัว” ของเว็บไซต์');
+    alert(SUB_ONSITE
+      ? 'บันทึกและอนุมัติเรียบร้อย\n\nเลขที่คำขอ '+(saved&&saved.ref_code||'')+
+        '\nระบบสลับชื่อในทีมให้แล้ว — บัตรประจำตัวและเกียรติบัตรจะใช้ชื่อใหม่'
+      : 'ส่งคำขอเรียบร้อย\n\nเลขที่คำขอของท่านคือ '+(saved&&saved.ref_code||'')+
+        '\nติดตามผลได้ที่หน้านี้ หรือหน้า “ขอเปลี่ยนตัว” ของเว็บไซต์');
     subCloseForm(); loadSubs();
   }catch(err){ if(btnMsg) btnMsg.textContent=''; alert(err.message); }
 }
@@ -9664,6 +9712,158 @@ async function publishAct(){
   }catch(e){ alert(e.message); }
 }
 
+/* ============ นำเข้าผลการแข่งขันจากไฟล์ Excel ============
+   สำหรับกลุ่มที่จัดแข่งเสร็จนอกระบบ — ส่งผลขึ้นระบบทีเดียวทั้งกลุ่ม
+   แม่แบบเติมใบสมัครที่มีอยู่แล้วมาให้ จึงเหลือกรอกแค่ช่องคะแนน */
+const RES_HEAD=['กลุ่มสาระ','รหัสรายการ (ห้ามแก้)','รายการแข่งขัน','ระดับชั้น',
+  'รหัส SMIS (ห้ามแก้)','โรงเรียน','รายชื่อนักเรียน (คั่นด้วย ,)','ครูผู้ฝึกสอน (คั่นด้วย ,)','คะแนน (0-100)'];
+let RES_FILE=[];
+const resName=x=>String(x==null?'':x).replace(/\s+/g,' ').trim();
+function resStu(s){ return resName([s.prefix,s.first_name,s.last_name].filter(Boolean).join(' ')); }
+function resCoach(c){ return resName([c.prefix,(c.name||'')].filter(Boolean).join(' ')); }
+
+async function resTemplate(){
+  const btn=event&&event.currentTarget;
+  const done=btn? btnBusy(btn,'กำลังสร้างไฟล์…') : ()=>{};
+  try{
+    const XL=await loadXlsx();
+    const ent=await api('listEntries',{group:entryRound()});
+    const A={}; (DB.activities||[]).forEach(a=>A[a.act_id]=a);
+    const rows=ent.slice().sort((a,b)=>{
+      const x=A[a.act_id]||{}, y=A[b.act_id]||{};
+      return String(x.category||'').localeCompare(String(y.category||''),'th')
+        || String(x.act_name||'').localeCompare(String(y.act_name||''),'th')
+        || String(schoolName(a.school_smis)).localeCompare(String(schoolName(b.school_smis)),'th');
+    }).map(e=>{ const a=A[e.act_id]||{};
+      return [a.category||'', e.act_id, cleanTxt(a.act_name||''), a.level||'',
+        String(e.school_smis), cleanTxt(schoolName(e.school_smis)),
+        (e.students||[]).map(resStu).join(', '), (e.coaches||[]).map(resCoach).join(', '), ''];
+    });
+    const aoa=[RES_HEAD, ...rows];
+    /* เผื่อแถวว่างไว้ให้กรอกทีมที่ยังไม่ได้สมัครในระบบ */
+    for(let i=0;i<15;i++) aoa.push(['','','','','','','','','']);
+
+    const acts=(DB.activities||[]).slice().sort((a,b)=>
+      String(a.category||'').localeCompare(String(b.category||''),'th'));
+    const ref=[['รหัสรายการ','กลุ่มสาระ','รายการแข่งขัน','ระดับชั้น','จำนวนนักเรียน'],
+      ...acts.map(a=>[a.act_id,a.category||'',cleanTxt(a.act_name||''),a.level||'',
+        (a.team_min===a.team_max? a.team_min : a.team_min+'–'+a.team_max)+' คน'])];
+    const sch=[['รหัส SMIS','โรงเรียน','กลุ่มโรงเรียน'],
+      ...schoolsOf(SCOPE).map(s=>[String(s.smis),cleanTxt(s.school_name),groupName(s.group_code)])];
+    const tips=[['วิธีใช้ไฟล์นำเข้าผลการแข่งขัน'],[''],
+      ['1) แถวที่ระบบเติมมาให้ คือทีมที่สมัครไว้ในระบบแล้ว — กรอกเฉพาะช่อง “คะแนน”'],
+      ['2) ทีมที่แข่งจริงแต่ยังไม่ได้สมัครในระบบ ให้กรอกเพิ่มในแถวว่างด้านล่าง'],
+      ['   ต้องมี รหัสรายการ · รหัส SMIS · รายชื่อนักเรียน (คั่นชื่อด้วยเครื่องหมาย ,) · คะแนน'],
+      ['3) ห้ามแก้คอลัมน์ “รหัสรายการ” และ “รหัส SMIS” เพราะระบบใช้จับคู่'],
+      ['4) แถวที่ไม่ได้กรอกคะแนน ระบบจะข้ามให้เอง'],
+      ['5) ระบบเรียงอันดับจากคะแนนมากไปน้อย คะแนนเท่ากันได้อันดับเท่ากัน'],
+      ['6) เกณฑ์เหรียญใช้ค่าของเขต — ทอง '+(DB.config&&DB.config.medal_gold||80)+
+       ' · เงิน '+(DB.config&&DB.config.medal_silver||70)+
+       ' · ทองแดง '+(DB.config&&DB.config.medal_bronze||60)+' คะแนนขึ้นไป'],
+      ['7) การนำเข้าจะเขียนทับผลเดิมของรายการนั้นในรอบนี้'],
+      ['8) บันทึกไฟล์เป็น .xlsx แล้วอัปกลับที่ปุ่ม “เลือกไฟล์ผลการแข่งขัน”'],
+      ['','']  ,
+      ['รหัสรายการและรหัสโรงเรียนดูได้ที่ชีต “รหัสรายการ” และ “รหัสโรงเรียน”']];
+    const wb=XL.utils.book_new();
+    XL.utils.book_append_sheet(wb, XL.utils.aoa_to_sheet(aoa), 'กรอกผล');
+    XL.utils.book_append_sheet(wb, XL.utils.aoa_to_sheet(ref), 'รหัสรายการ');
+    XL.utils.book_append_sheet(wb, XL.utils.aoa_to_sheet(sch), 'รหัสโรงเรียน');
+    XL.utils.book_append_sheet(wb, XL.utils.aoa_to_sheet(tips), 'คำแนะนำ');
+    XL.writeFile(wb,'ผลการแข่งขัน '+(SCOPE==='ALL'? districtName() : groupName(SCOPE))+'.xlsx');
+  }catch(e){ alert(e.message||e); }
+  done();
+}
+
+/** อ่านตารางจากไฟล์ → แถวที่พร้อมส่งเข้าเซิร์ฟเวอร์ */
+function resRows(aoa){
+  const want={act:'รหัสรายการ',smis:'SMIS',stu:'รายชื่อนักเรียน',co:'ครูผู้ฝึกสอน',score:'คะแนน'};
+  let hi=-1, col={};
+  for(let i=0;i<Math.min(aoa.length,15);i++){
+    const row=(aoa[i]||[]).map(x=>String(x==null?'':x).trim());
+    if(row.some(c=>c.indexOf('รหัสรายการ')>=0) && row.some(c=>c.indexOf('คะแนน')>=0)){
+      hi=i;
+      row.forEach((c,j)=>{ Object.keys(want).forEach(k=>{ if(c.indexOf(want[k])>=0 && col[k]===undefined) col[k]=j; }); });
+      break;
+    }
+  }
+  if(hi<0) throw new Error('ไม่พบหัวตาราง — ต้องมีคอลัมน์ “รหัสรายการ” และ “คะแนน” กรุณาใช้แม่แบบของระบบ');
+  const out=[];
+  for(let i=hi+1;i<aoa.length;i++){
+    const r=(aoa[i]||[]).map(x=>String(x==null?'':x).trim());
+    const act=col.act!==undefined? r[col.act] : '';
+    const sc =col.score!==undefined? r[col.score] : '';
+    if(!act && !sc) continue;
+    if(sc==='') continue;                       /* ไม่ได้กรอกคะแนน = ข้าม */
+    const split=v=>String(v||'').split(/[,\n;·]/).map(x=>x.trim()).filter(Boolean);
+    out.push({ line:i+1, act_id:act, school_smis: col.smis!==undefined? r[col.smis] : '',
+      students: col.stu!==undefined? split(r[col.stu]) : [],
+      coaches:  col.co !==undefined? split(r[col.co])  : [],
+      score: Number(String(sc).replace(/[^0-9.\-]/g,'')) });
+  }
+  return out;
+}
+async function resPickFile(input){
+  const f=input.files&&input.files[0]; if(!f) return;
+  const msg=$('#im_resmsg');
+  try{
+    if(msg) msg.textContent='กำลังอ่านไฟล์…';
+    const XL=await loadXlsx();
+    const wb=XL.read(await f.arrayBuffer(),{type:'array'});
+    const sh=wb.Sheets['กรอกผล']||wb.Sheets[wb.SheetNames[0]];
+    RES_FILE=resRows(XL.utils.sheet_to_json(sh,{header:1,blankrows:false,defval:''}));
+    if(msg) msg.innerHTML=qq(f.name)+' · มีคะแนน <b>'+RES_FILE.length+'</b> ทีม';
+    await resPreview();
+  }catch(e){ RES_FILE=[]; if(msg) msg.textContent=''; alert(e.message||e); $('#imResPrev').innerHTML=''; }
+}
+async function resPreview(){
+  const box=$('#imResPrev'); if(!box) return;
+  if(!RES_FILE.length){ box.innerHTML=''; return; }
+  const A={}; (DB.activities||[]).forEach(a=>A[a.act_id]=a);
+  let ent=[];
+  try{ ent=await api('listEntries',{group:entryRound()}); }catch(e){ ent=[]; }
+  const have={}; ent.forEach(e=>{ have[e.act_id+'|'+e.school_smis]=1; });
+  const bad=[], acts={};
+  let isNew=0, old=0;
+  RES_FILE.forEach(r=>{
+    const a=A[r.act_id];
+    if(!a){ bad.push('แถว '+r.line+': ไม่พบรหัสรายการ '+(r.act_id||'(ว่าง)')); return; }
+    if(!String(r.school_smis||'').trim()){ bad.push('แถว '+r.line+': ไม่ได้กรอกรหัส SMIS ของโรงเรียน'); return; }
+    if(!isFinite(r.score)||r.score<0||r.score>100){ bad.push('แถว '+r.line+': คะแนนต้องเป็นตัวเลข 0–100'); return; }
+    acts[r.act_id]=1;
+    if(have[r.act_id+'|'+r.school_smis]) old++;
+    else{
+      if(!r.students.length){ bad.push('แถว '+r.line+': ทีมนี้ยังไม่มีใบสมัครในระบบ และไม่ได้กรอกชื่อนักเรียน'); return; }
+      if(r.students.length<Number(a.team_min)||r.students.length>Number(a.team_max)){
+        bad.push('แถว '+r.line+': '+cleanTxt(a.act_name||'')+' ต้องมีนักเรียน '+a.team_min+'–'+a.team_max+' คน (กรอกมา '+r.students.length+' คน)'); return; }
+      isNew++;
+    }
+  });
+  const ok=RES_FILE.length-bad.length;
+  box.innerHTML='<div class="note '+(bad.length?'w':'g')+'"><span>'+(bad.length?'⚠️':'✅')+'</span><div>'+
+    'พร้อมนำเข้า <b>'+ok+'</b> ทีม ใน '+Object.keys(acts).length+' รายการแข่งขัน · '+
+    'ใช้ใบสมัครเดิม '+old+' ทีม · สร้างใบสมัครใหม่ '+isNew+' ทีม'+
+    (bad.length? '<div class="hint" style="margin-top:6px">ข้ามไป '+bad.length+' แถว:<br>'+
+       bad.slice(0,8).map(qq).join('<br>')+(bad.length>8?'<br>… และอีก '+(bad.length-8)+' แถว':'')+'</div>':'')+
+    '<div class="hint" style="margin-top:6px">การนำเข้าจะ<b>เขียนทับผลเดิม</b>ของรายการเหล่านี้ในรอบปัจจุบัน</div>'+
+    '</div></div>'+
+    (ok? '<div class="row" style="margin-top:10px"><button class="btn" onclick="resImport()">✅ ยืนยันนำเข้าผล '+ok+' ทีม</button>'+
+         '<button class="btn g" onclick="RES_FILE=[];document.getElementById(\'imResPrev\').innerHTML=\'\';document.getElementById(\'im_resmsg\').textContent=\'\'">ยกเลิก</button></div>':'');
+}
+async function resImport(){
+  if(!RES_FILE.length) return;
+  const btn=event&&event.currentTarget;
+  const done=btn? btnBusy(btn,'กำลังนำเข้า…') : ()=>{};
+  try{
+    const r=await api('importGroupResults',{group: SCOPE==='ALL'?'':SCOPE, rows:RES_FILE});
+    RES_FILE=[]; $('#imResPrev').innerHTML=''; $('#im_resmsg').textContent='';
+    renderPublish(); await refreshPublicViews();
+    alert('นำเข้าผลเรียบร้อย\n\nประกาศผลแล้ว '+r.published+' ทีม ใน '+r.activities+' รายการ'+
+      '\nใช้ใบสมัครเดิม '+r.matched+' ทีม · สร้างใบสมัครใหม่ '+r.created+' ทีม'+
+      ((r.errors&&r.errors.length)? '\n\nข้ามไป '+r.errors.length+' แถว:\n'+r.errors.slice(0,6).join('\n') : ''));
+  }catch(e){ alert(e.message); }
+  done();
+}
+
 /* ---------- โอนตัวแทน ---------- */
 let PRB=null;
 /** หน้าตัวแทนเข้าเขต — กลุ่มเป็นคนโอน · เขตติดตาม รีเซ็ต และเปิด-ปิดช่วงเวลา */
@@ -11134,6 +11334,14 @@ function prtSheet(kind, act, pack, pub){
   const stuName=s=>qq([s.prefix,s.first_name,s.last_name].filter(Boolean).join(' ').replace(/\s+/g,' ').trim());
   const coachName=c=>[c.prefix,c.name].filter(Boolean).join('').trim();
   const blanks=(n,cols)=>Array.from({length:Math.max(0,n)},()=>'<tr>'+'<td></td>'.repeat(cols)+'</tr>').join('');
+  /* คำขอเปลี่ยนตัวที่อนุมัติแล้วของรายการนี้ — มาจาก printPack ทำให้เอกสารในซองตรงกับระบบ */
+  const subs=(pack.subs||[]).filter(s=>String(s.act_id)===String(act.act_id));
+  const nmKey=v=>String(v||'').replace(/\s+/g,'').trim();
+  const subMark=(full,kind)=>{
+    const t=nmKey(full); if(!t) return '';
+    const h=subs.find(s=>String(s.kind||'นักเรียน')===kind && nmKey(s.new_name)===t);
+    return h? ' <span class="tiny">* เปลี่ยนตัว '+qq(h.ref_code||'')+'</span>' : '';
+  };
   let body='';
 
   if(kind==='cover'){
@@ -11173,7 +11381,7 @@ function prtSheet(kind, act, pack, pub){
         <th>ผู้เข้าแข่งขัน</th><th style="width:150px">ลงชื่อตัวบรรจง</th></tr></thead><tbody>
       ${ent.map((e,i)=>`<tr><td class="num">${i+1}</td><td>${cleanName(e.school_name||e.school_smis)}</td>
         <td>${districtName()}</td>
-        <td>${(e.students||[]).map((s,k)=>(k+1)+'. '+stuName(s)).join('<br>')||''}</td><td></td></tr>`).join('')}
+        <td>${(e.students||[]).map((s,k)=>(k+1)+'. '+stuName(s)+subMark([s.prefix,s.first_name,s.last_name].filter(Boolean).join(' '),'นักเรียน')).join('<br>')||''}</td><td></td></tr>`).join('')}
       ${blanks(ent.length?2:12,5)}</tbody></table>
       <div class="dfoot"><b>กรรมการตัดสิน</b>${prtSignRow()}</div>`;
     return `<div class="sheetdoc">${prtHead(act,'DOC.1')}${body}</div>`;
@@ -11185,7 +11393,7 @@ function prtSheet(kind, act, pack, pub){
         <th>ครูผู้ฝึกสอน</th><th style="width:150px">ลงชื่อตัวบรรจง</th></tr></thead><tbody>
       ${ent.map((e,i)=>`<tr><td class="num">${i+1}</td><td>${cleanName(e.school_name||e.school_smis)}</td>
         <td>${districtName()}</td>
-        <td>${(e.coaches||[]).map((c,k)=>(k+1)+'. '+coachName(c)).join('<br>')||''}</td><td></td></tr>`).join('')}
+        <td>${(e.coaches||[]).map((c,k)=>(k+1)+'. '+coachName(c)+subMark(coachName(c),'ครูผู้ฝึกสอน')).join('<br>')||''}</td><td></td></tr>`).join('')}
       ${blanks(ent.length?2:12,5)}</tbody></table>
       <div class="dfoot"><b>กรรมการตัดสิน</b>${prtSignRow()}</div>`;
     return `<div class="sheetdoc">${prtHead(act,'DOC.2')}${body}</div>`;
@@ -11223,12 +11431,27 @@ function prtSheet(kind, act, pack, pub){
   }
 
   if(kind==='doc5'){
+    /* แถวบนของตารางคือคำขอที่อนุมัติผ่านระบบมาแล้ว กรรมการไม่ต้องเขียนซ้ำ
+       แถวว่างด้านล่างไว้เขียนการเปลี่ยนตัวที่เกิดหน้างาน แล้วสแกน QR บันทึกกลับเข้าระบบ */
+    const done=subs.slice().sort((a,b)=>String(a.school_name||'').localeCompare(String(b.school_name||''),'th'));
+    const filled=done.map((s,i)=>`<tr>
+        <td class="num">${i+1}</td><td>${cleanName(s.school_name||s.school_smis||'')}</td>
+        <td>${qq(s.old_name||'-')}${String(s.kind||'')==='ครูผู้ฝึกสอน'?' <span class="tiny">(ครูผู้ฝึกสอน)</span>':''}</td>
+        <td><b>${qq(s.new_name||'')}</b></td>
+        <td>${qq(s.reason_type||'')}</td>
+        <td class="tiny">อนุมัติแล้ว<br>${qq(s.ref_code||'')}</td></tr>`).join('');
+    const url=location.origin+location.pathname+'#?page=submgr&act='+encodeURIComponent(act.act_id||'');
     body=`<div class="dline">แบบแก้ไขชื่อ–สกุล / เปลี่ยนตัวนักเรียนและครูผู้ฝึกสอน <b>${title}</b></div>
+      ${done.length? `<p class="tiny" style="margin:0 0 6px">ระบบบันทึกคำขอที่ได้รับอนุมัติแล้ว ${done.length} ราย (แถวที่มีเลขที่คำขอ) — ชื่อใน DOC.1/DOC.2 เปลี่ยนให้เรียบร้อยแล้ว</p>`:''}
       <table class="sm"><thead><tr><th style="width:36px">ที่</th><th>โรงเรียน</th>
         <th>ชื่อ–สกุล เดิม</th><th>แก้ไขเป็น / เปลี่ยนตัวเป็น</th><th style="width:110px">เหตุผล</th>
-        <th style="width:120px">ลายมือชื่อ ผอ.</th></tr></thead><tbody>${blanks(12,6)}</tbody></table>
-      <p class="tiny" style="margin-top:8px">* การเปลี่ยนตัวต้องได้รับอนุมัติจากประธานกลุ่มโรงเรียนหรือสำนักงานเขตพื้นที่การศึกษา
-        และสามารถยื่นคำขอออนไลน์ได้ที่หน้า “ขอเปลี่ยนตัว” ของเว็บไซต์</p>
+        <th style="width:120px">ลายมือชื่อ ผอ. / เลขที่คำขอ</th></tr></thead>
+        <tbody>${filled}${blanks(Math.max(4,12-done.length),6)}</tbody></table>
+      <div class="row" style="align-items:flex-start;gap:10px;margin-top:8px">
+        <div class="subqr" style="flex:none">${qrSvg(url,22)}</div>
+        <p class="tiny" style="margin:0">* การเปลี่ยนตัวต้องได้รับอนุมัติจากประธานกลุ่มโรงเรียนหรือสำนักงานเขตพื้นที่การศึกษา<br>
+          * <b>เปลี่ยนตัวหน้างาน</b> ให้เขียนในแถวว่างข้างบน แล้วสแกน QR นี้เพื่อบันทึกกลับเข้าระบบทันที
+          ไม่เช่นนั้นชื่อบนเกียรติบัตรจะยังเป็นคนเดิม</p></div>
       <div class="dfoot"><b>กรรมการตัดสิน</b>${prtSignRow()}</div>`;
     return `<div class="sheetdoc">${prtHead(act,'DOC.5')}${body}</div>`;
   }
@@ -11523,8 +11746,10 @@ setInterval(()=>{ const s=new Date().toTimeString().slice(0,8);
   if(hp && !ME && (isAdminPage(hp) || !PUBLIC_PAGES.some(x=>x[0]===hp))) hp='';
   if(hp) PAGE=hp;
   const subRef=(q.get('ref')||'').trim();
+  const subAct=(q.get('act')||'').trim();       /* สแกน QR บน DOC.5 — บันทึกเปลี่ยนตัวหน้างาน */
   boot().then(()=>{
     if(subRef) subOpenRef(subRef);              /* สแกน QR ใบอนุญาตเปลี่ยนตัว */
+    else if(hp==='submgr' && subAct) subOnsite(subAct);
     else if(hp) go(hp);
     /* เปิดเว็บเสร็จแล้ว — ตั้งแต่นี้ไปทุกการเปลี่ยนหน้าจะเก็บประวัติให้ปุ่มย้อนกลับ */
     setTimeout(()=>{ NAV_READY=true; }, 900);
