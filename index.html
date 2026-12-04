@@ -1665,6 +1665,15 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
             <div class="fld"><label>ถึงวันที่</label><div id="st_close_at_wrap"></div></div>
           </div>
           <div class="hint" id="st_dateHint" style="margin:-6px 0 12px"></div>
+          <div class="fld" id="fld_siteopen" style="display:none">
+            <label>สถานะหน้าเว็บของกลุ่ม</label>
+            <label style="display:flex;gap:9px;align-items:flex-start;cursor:pointer;
+                          border:1px solid var(--line);border-radius:11px;padding:11px 13px">
+              <input type="checkbox" id="st_site_open" style="width:18px;height:18px;margin-top:2px">
+              <span><b>เปิดหน้าเว็บสาธารณะของกลุ่มแล้ว</b>
+                <div class="hint" style="margin-top:3px">ติ๊กเมื่อจัดแบนเนอร์ ข่าว และข้อมูลเรียบร้อยพร้อมเผยแพร่
+                  — เป็นป้ายบอกความพร้อมให้เขตเห็นในหน้ากลุ่มโรงเรียน 20 กลุ่ม
+                  ไม่ได้ปิดกั้นการเข้าดู เว็บกลุ่มเปิดดูได้ตลอดอยู่แล้ว</div></span></label></div>
           <div class="fld" id="fld_entdetail"><label>หน้าผู้เข้าแข่งขันสาธารณะ — แสดงละเอียดแค่ไหน</label>
             <select id="st_pub_entry_detail">
               <option value="full">ชื่อนักเรียนและครูผู้ฝึกสอน (แบบเว็บ สพฐ.)</option>
@@ -4894,6 +4903,11 @@ function renderSite(){
   const fe=$('#fld_entdetail');
   if(fe){ fe.style.display = isDist?'':'none';
     $('#st_pub_entry_detail').value=(DB.config||{}).pub_entry_detail||'full'; }
+  /* ป้ายความพร้อมของหน้าเว็บกลุ่ม — มีเฉพาะในเว็บกลุ่ม เขตไม่ต้องมี */
+  const fo=$('#fld_siteopen');
+  if(fo){ fo.style.display = isDist?'none':'';
+    const cb=$('#st_site_open');
+    if(cb) cb.checked = String((gRow||{}).site_open||'').toUpperCase()==='Y'; }
   const _ssn=$('#siteScopeNote'); if(_ssn) _ssn.innerHTML = isDist
     ? 'แบนเนอร์ชุดนี้แสดงบน<b>หน้าเว็บสาธารณะระดับเขต</b> · แต่ละกลุ่มตั้งแบนเนอร์ของตัวเองแยกได้'
     : 'แบนเนอร์ชุดนี้แสดงเฉพาะ<b>หน้าเว็บของ '+groupName(SCOPE)+'</b> · ถ้าเว้นว่างจะใช้ค่าเริ่มต้นของระบบ';
@@ -4917,7 +4931,8 @@ async function saveSite(){
   /* ฝั่งเซิร์ฟเวอร์เก็บข้อความแจ้งเตือนของกลุ่มไว้ที่คอลัมน์ tagline ไม่ใช่ banner_note
      ถ้าไม่ส่งชื่อนี้ไปด้วย ข้อความที่กลุ่มพิมพ์จะหายทุกครั้งที่บันทึก */
   if(SCOPE!=='ALL'){ o.tagline=o.banner_note;
-    o.open_at=dateSelVal('st_open_at'); o.close_at=dateSelVal('st_close_at'); }
+    o.open_at=dateSelVal('st_open_at'); o.close_at=dateSelVal('st_close_at');
+    o.site_open = (($('#st_site_open')||{}).checked? 'Y':'N'); }
   const btn=document.querySelector('#p-site .hd .btn');
   if(btn){ btn.disabled=true; btn.textContent='⏳ กำลังบันทึก…'; }
   try{ await api('saveSiteSettings',o);
@@ -4926,7 +4941,7 @@ async function saveSite(){
     else { const g=(DB.groups||[]).find(x=>x.group_code===SCOPE);
       if(g) Object.assign(g,{banner_url:o.banner_url,banner_title:o.banner_title,
         banner_subtitle:o.banner_subtitle,tagline:o.banner_note,contact:o.contact,
-        open_at:o.open_at,close_at:o.close_at}); }
+        open_at:o.open_at,close_at:o.close_at,site_open:o.site_open}); }
     try{ if(!DEMO()) snapSave(DB, SCOPE==='ALL'?'':SCOPE); }catch(e2){}
     renderBanner(); try{ drawCountdown(); }catch(e3){}
     alert('บันทึกแล้ว — หน้าเว็บสาธารณะเปลี่ยนทันที');
@@ -8578,11 +8593,23 @@ function renderGSites(){
         <span data-gp="${code}" data-k="teams"><b>—</b>ทีมที่สมัคร</span>
         <span data-gp="${code}" data-k="pubActsN"><b>—</b>รายการประกาศผล</span>
       </div>
-      <div class="gpill${open?'':' off'}"><i></i>${open?'เว็บกลุ่มเปิดใช้งาน':'ปิดเว็บกลุ่มไว้'}</div>
+      <div class="gpill${open?'':' off'}"><i></i>${open?'หน้าเว็บพร้อมแล้ว':'ยังไม่เปิดหน้าเว็บ'}</div>
       <div class="gfoot"><div class="gbtn" onclick="switchSite('${code}')">เข้าเว็บกลุ่ม →</div></div>
     </div>`;
   }).join('') : '<div class="note i"><span>🏁</span><div>ยังไม่มีข้อมูลกลุ่มโรงเรียน</div></div>';
   fillGProg();
+}
+/** เขตสลับป้ายความพร้อมของหน้าเว็บกลุ่มได้จากตารางสรุป
+ *  เป็นแค่สถานะ ไม่ได้ปิดกั้นการเข้าดูเว็บกลุ่ม */
+async function toggleGroupSite(code){
+  if(!ME || ME.role!=='district_admin') return toast('เฉพาะผู้ดูแลเขตเท่านั้นที่สลับสถานะนี้ได้');
+  const g=(DB.groups||[]).find(x=>x.group_code===code); if(!g) return;
+  const next = String(g.site_open||'').toUpperCase()==='Y' ? 'N' : 'Y';
+  try{
+    await api('saveSiteSettings',{scope:code, site_open:next});
+    g.site_open=next; renderGroups();
+    toast(groupName(code)+' · '+(next==='Y'?'ทำเครื่องหมายว่าหน้าเว็บพร้อมแล้ว':'ทำเครื่องหมายว่ายังไม่เปิดหน้าเว็บ'));
+  }catch(e){ alert(e.message); }
 }
 function renderGroups(){
   const box=$('#grpCards');
@@ -8602,7 +8629,7 @@ function renderGroups(){
         <span data-gp="${g.group_code}" data-k="teams"><b>—</b>ทีมที่สมัคร</span>
         <span data-gp="${g.group_code}" data-k="pubActsN"><b>—</b>รายการประกาศผล</span>
       </div>
-      <div class="gpill${open?'':' off'}"><i></i>${open?'เว็บกลุ่มเปิดใช้งาน':'ปิดเว็บกลุ่มไว้'}</div>
+      <div class="gpill${open?'':' off'}"><i></i>${open?'หน้าเว็บพร้อมแล้ว':'ยังไม่เปิดหน้าเว็บ'}</div>
       <div class="gfoot"><div class="gbtn${canGo?'':' off'}" onclick="switchSite('${g.group_code}')"
         ${canGo?'':'title="บัญชีของท่านใช้งานได้เฉพาะกลุ่มของตนเอง"'}>เข้าเว็บกลุ่ม →</div></div>
     </div>`;
@@ -8617,7 +8644,9 @@ function renderGroups(){
       <td class="num">${g.schools}</td><td class="num">${Number(g.students).toLocaleString()}</td>
       <td class="num">${g.expansion_schools}</td>
       <td class="num">${g.quota_default||1}</td>
-      <td>${String(g.site_open||'').toUpperCase()!=='N'?'<span class="pill ok">เปิดใช้งาน</span>':'<span class="pill w">ปิดไว้</span>'}</td>
+      <td><span class="pill ${String(g.site_open||'').toUpperCase()==='Y'?'ok':'w'}"
+        style="cursor:pointer" title="คลิกเพื่อสลับสถานะความพร้อมของหน้าเว็บกลุ่มนี้"
+        onclick="toggleGroupSite('${g.group_code}')">${String(g.site_open||'').toUpperCase()==='Y'?'พร้อมแล้ว':'ยังไม่เปิด'}</span></td>
       ${cell('schoolsN')}${cell('teams')}${cell('actsN')}${cell('pubActsN')}${cell('toDistrict')}
       <td><button class="btn g sm" title="สลับทั้งระบบไปเป็นเว็บของกลุ่มนี้" onclick="switchSite('${c}')">เข้าเว็บกลุ่ม →</button></td></tr>`;
     }).join(''));
