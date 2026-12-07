@@ -2344,8 +2344,9 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
         <button class="btn g" onclick="goStaffCert()">🎖️ เกียรติบัตร</button>
         <button class="btn" onclick="openStaffImport()">📥 นำเข้ารายชื่อหลายคน</button></div>
       <div class="row" style="margin:2px 0 14px">
-        <button class="btn sm" onclick="go('staff')">👥 รายชื่อกรรมการ</button>
-        <button class="btn g sm" onclick="go('order')">⚙️ ตั้งจุดแข่งขัน &amp; ชุดคณะ</button>
+        <!-- เรียงตามลำดับการทำงานจริง — ตั้งจุดแข่งขัน/ชุดคณะก่อน แล้วค่อยใส่รายชื่อ -->
+        <button class="btn g sm" onclick="go('order')">⚙️ 1. ตั้งจุดแข่งขัน &amp; ชุดคณะ</button>
+        <button class="btn sm" onclick="go('staff')">👥 2. รายชื่อกรรมการ</button>
       </div>
 
       <div class="grid g4" id="stStat" style="margin-bottom:14px"></div>
@@ -2377,8 +2378,8 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
     <section class="page" id="p-order">
       <div class="hd"><div><h2>คณะกรรมการดำเนินงาน</h2><p id="odSub"></p></div></div>
       <div class="row" style="margin:2px 0 14px">
-        <button class="btn g sm" onclick="go('staff')">👥 รายชื่อกรรมการ</button>
-        <button class="btn sm" onclick="go('order')">⚙️ ตั้งจุดแข่งขัน &amp; ชุดคณะ</button>
+        <button class="btn sm" onclick="go('order')">⚙️ 1. ตั้งจุดแข่งขัน &amp; ชุดคณะ</button>
+        <button class="btn g sm" onclick="go('staff')">👥 2. รายชื่อกรรมการ</button>
       </div>
 
       <div class="card" style="margin-bottom:14px"><div class="ch"><h3>จุดแข่งขัน</h3><span class="sp"></span>
@@ -7842,7 +7843,7 @@ async function delStaff(id){
 /* ============================ คำสั่งแต่งตั้งคณะกรรมการ ============================ */
 function renderOrder(local){
   $('#odSub').textContent=(SCOPE==='ALL'? 'ระดับเขต — '+districtName() : groupName(SCOPE))+
-    ' · ขั้นที่ 1 ตั้งจุดแข่งขันและชุดคณะกรรมการ แล้วไปใส่รายชื่อที่แท็บ “รายชื่อกรรมการ”';
+    ' · ขั้นที่ 1 ตั้งจุดแข่งขันและชุดคณะกรรมการ แล้วไปใส่รายชื่อที่ขั้นที่ 2 “รายชื่อกรรมการ”';
   /* เพิ่งบันทึกเอง — วาดจากข้อมูลในเครื่องทันที แล้วค่อยซิงก์เบื้องหลัง */
   if(local && ORDER && window.__STAFF){ drawCommittees(); staffSyncBG(); return; }
   const _oa=$('#orderArea'); if(_oa) _oa.innerHTML='';
