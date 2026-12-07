@@ -1295,7 +1295,14 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
       <div class="card"><div class="ch">
         <h3 id="entMineTitle">รายการที่สมัครแล้ว</h3><span class="sp"></span>
         <span class="hint" id="entMineCount"></span>
+        <button class="btn g sm" onclick="entExport()">⬇ ดาวน์โหลด Excel</button>
         <button class="btn g sm" onclick="drawMyEntries(1)">↻ ตรวจสอบอีกครั้ง</button></div>
+        <div class="cb" style="padding-bottom:0">
+          <div id="entSummary" style="margin-bottom:10px"></div>
+          <label id="entShowAllLbl" style="display:none;gap:8px;align-items:center;font-size:14.8px;cursor:pointer">
+            <input type="checkbox" id="entShowAll" onchange="drawMyEntries()" style="width:17px;height:17px">
+            แสดง<b>รายการที่ยังไม่ได้สมัคร</b>ด้วย เพื่อตรวจว่าตกหล่นรายการใดหรือไม่</label>
+        </div>
         <div class="cb" style="padding:0;overflow:auto;max-height:56vh"><table id="entMine"></table></div></div>
     </section>
 
@@ -9081,6 +9088,57 @@ async function myEntries(force){
   const r=await api('listEntries',{group:entryRound()});
   MYENT=r||[]; MYENT_AT=Date.now(); MYENT_KEY=key; return MYENT;
 }
+/** สรุปจำนวนที่สมัครแยกตามกลุ่มสาระ — เห็นภาพรวมว่าส่งครบหรือยัง */
+function entDrawSummary(list, A){
+  const box=$('#entSummary'); if(!box) return;
+  const tot={}, got={};
+  actsOf().forEach(a=>{ const c=a.category||'อื่น ๆ'; tot[c]=(tot[c]||0)+1; });
+  const seen={};
+  (list||[]).forEach(e=>{ const a=A[e.act_id]||{}; const c=a.category||'อื่น ๆ';
+    const k=c+'|'+e.act_id; if(seen[k]) return; seen[k]=1; got[c]=(got[c]||0)+1; });
+  const cats=Object.keys(tot).sort((x,y)=>x.localeCompare(y,'th'));
+  const nStu=(list||[]).reduce((n,e)=>n+((e.students||[]).length),0);
+  box.innerHTML='<div class="row" style="gap:7px;flex-wrap:wrap;align-items:center">'
+    +'<b style="font-size:14.8px">สรุปตามกลุ่มสาระ</b>'
+    +cats.map(c=>{ const g=got[c]||0;
+        return `<span class="pill ${g? 'ok':''}" style="${g?'':'background:var(--line-2);color:var(--ink-3)'}">`
+          +qq(c)+' <b>'+g+'</b>/'+tot[c]+'</span>'; }).join('')
+    +'</div><div class="hint" style="margin-top:5px">รวมสมัคร '
+    +Object.keys(seen).length+' รายการ · นักเรียน '+nStu+' คน จากทั้งหมด '+actsOf().length+' รายการ</div>';
+}
+/** ดาวน์โหลดรายการที่สมัครทั้งหมดเป็นไฟล์ Excel */
+async function entExport(){
+  const btn=event&&event.currentTarget;
+  const done=btn? btnBusy(btn,'กำลังสร้างไฟล์…') : ()=>{};
+  try{
+    const XL=await loadXlsx();
+    const list=await myEntries(true);
+    if(!list.length) throw new Error('ยังไม่มีรายการที่สมัคร');
+    const A={}; (DB.activities||[]).forEach(a=>A[a.act_id]=a);
+    const isSchool=!!(ME&&ME.role==='school');
+    const head=['ที่','กลุ่มสาระ','รหัสรายการ','รายการแข่งขัน','ระดับชั้น']
+      .concat(isSchool?[]:['โรงเรียน'])
+      .concat(['นักเรียน','ชั้นของนักเรียน','ครูผู้ฝึกสอน','สถานะ']);
+    const rows=list.slice().sort((x,y)=>{ const ax=A[x.act_id]||{}, ay=A[y.act_id]||{};
+      return String(ax.category||'').localeCompare(String(ay.category||''),'th')
+        || String(ax.act_name||'').localeCompare(String(ay.act_name||''),'th'); })
+      .map((e,i)=>{ const a=A[e.act_id]||{};
+        return [i+1, a.category||'', e.act_id, cleanTxt(a.act_name||''), a.level||'']
+          .concat(isSchool?[]:[cleanTxt(schoolName(e.school_smis))])
+          .concat([
+            (e.students||[]).map(x=>cleanTxt(((x.prefix||'')+x.first_name+' '+x.last_name).trim())).join(', '),
+            (e.students||[]).map(x=>String(x.class_level||'')).join(', '),
+            (e.coaches||[]).map(x=>cleanTxt(((x.prefix||'')+(x.name||'')).trim())).join(', '),
+            e.status||'' ]);
+      });
+    const wb=XL.utils.book_new();
+    XL.utils.book_append_sheet(wb, XL.utils.aoa_to_sheet([head,...rows]), 'รายการที่สมัคร');
+    const who = isSchool? cleanTxt(schoolName(ME.scope))
+                        : (SCOPE==='ALL'? districtName() : groupName(SCOPE));
+    XL.writeFile(wb,'รายการที่สมัครแข่งขัน '+who+'.xlsx');
+  }catch(e){ alert(e.message||e); }
+  done();
+}
 function drawMyEntries(force){
   const box=$('#entMine'); if(!box) return;
   const isSchool=!!(ME&&ME.role==='school');
@@ -9105,16 +9163,39 @@ function drawMyEntries(force){
 
     /* ---- บัญชีโรงเรียน : ไล่ตามรายการที่ตนเองสมัคร ---- */
     if(isSchool){
-      const rows=list.slice().sort((x,y)=>actName(x).localeCompare(actName(y),'th'));
+      const lb=$('#entShowAllLbl'); if(lb) lb.style.display='flex';
+      entDrawSummary(list, A);
+      const showAll=(($('#entShowAll')||{}).checked);
+      const mine={}; list.forEach(e=>{ mine[String(e.act_id)]=e; });
+      /* แสดงทุกรายการ = เห็นด้วยว่ายังไม่ได้สมัครรายการใดบ้าง เรียงตามกลุ่มสาระ */
+      const src = showAll
+        ? actsOf().slice().sort((x,y)=>
+            String(x.category||'').localeCompare(String(y.category||''),'th')
+            || String(x.act_code||x.act_id).localeCompare(String(y.act_code||y.act_id),'th',{numeric:true}))
+        : list.slice().sort((x,y)=>actName(x).localeCompare(actName(y),'th')).map(e=>A[e.act_id]||{act_id:e.act_id});
       const head=['ที่','รายการแข่งขัน','ระดับชั้น','นักเรียน','ครูผู้ฝึกสอน','สถานะ','จัดการ'];
-      tbl(box, head, rows.map((e,i)=>{ const a=A[e.act_id]||{};
-        return `<tr><td class="num" style="color:var(--ink-3)">${i+1}</td>
+      let lastCat=null, n=0;
+      const body=src.map(a=>{
+        const e=mine[String(a.act_id)];
+        let pre='';
+        if(showAll && a.category!==lastCat){ lastCat=a.category;
+          pre=`<tr><td colspan="${head.length}" style="background:var(--line-2);font-weight:700">${qq(a.category||'')}</td></tr>`; }
+        n++;
+        if(e) return pre+`<tr><td class="num" style="color:var(--ink-3)">${n}</td>
           <td><b>${qq(a.act_name||e.act_id)}</b></td>
           <td style="white-space:nowrap">${qq(a.level||'')}</td>`+cell(e)+`</tr>`;
-      }).join('') || `<tr><td colspan="${head.length}" style="padding:24px;text-align:center;color:var(--ink-3)">
+        return pre+`<tr style="opacity:.72"><td class="num" style="color:var(--ink-3)">${n}</td>
+          <td>${qq(a.act_name||a.act_id)}</td>
+          <td style="white-space:nowrap">${qq(a.level||'')}</td>
+          <td colspan="3"><span class="pill w">ยังไม่ได้สมัคร</span></td>
+          <td style="white-space:nowrap"><button class="btn g sm" onclick="goEntryAct('${a.act_id}','')">+ สมัครรายการนี้</button></td></tr>`;
+      }).join('');
+      tbl(box, head, body || `<tr><td colspan="${head.length}" style="padding:24px;text-align:center;color:var(--ink-3)">
         โรงเรียนของท่านยังไม่ได้สมัครรายการใด — เลือกรายการแข่งขันด้านบนแล้วกด “+ เพิ่มผู้สมัคร”</td></tr>`);
       return;
     }
+    if($('#entShowAllLbl')) $('#entShowAllLbl').style.display='none';
+    entDrawSummary(list, A);
     /* ---- ผู้ดูแลกลุ่ม/เขต : จัดกลุ่มตามกิจกรรม แล้วไล่รายโรงเรียนในแต่ละกิจกรรม ---- */
     const byAct={}, ord=[];
     list.forEach(e=>{ const k=String(e.act_id);
@@ -9935,9 +10016,18 @@ function openEntryImport(){
     async()=>{
       if(!ENT_FILE.length) throw new Error('ยังไม่ได้เลือกไฟล์รายชื่อ');
       const r=await api('importEntriesBulk',{rows:ENT_FILE});
-      ENT_FILE=[]; renderEntries(); drawMyEntries(1);
-      alert('นำเข้าเรียบร้อย\n\nสมัครให้แล้ว '+r.created+' ทีม · นักเรียน '+r.students+' คน'+
-        ((r.errors&&r.errors.length)? '\n\nข้ามไป '+r.errors.length+' แถว:\n'+r.errors.slice(0,8).join('\n') : ''));
+      /* แสดงผลค้างไว้ในหน้าต่าง ไม่ใช้ alert — จะได้อ่านเหตุผลรายแถวได้ครบ
+         ถ้าไม่ได้สร้างสักทีม ให้เปิดหน้าต่างค้างไว้เพื่อให้เห็นว่าติดอะไร */
+      const box=$('#entPrev');
+      const bad=(r.errors||[]);
+      if(box) box.innerHTML='<div class="note '+(r.created? 'g':'w')+'"><span>'+(r.created?'✅':'⚠️')+'</span><div>'+
+        '<b>สมัครให้แล้ว '+r.created+' ทีม</b> · นักเรียน '+r.students+' คน · ครูผู้ฝึกสอน '+(r.coaches||0)+' คน'+
+        (bad.length? '<div style="margin-top:7px">ไม่ได้นำเข้า '+bad.length+' แถว เพราะ</div>'+
+          '<div class="hint" style="margin-top:3px;max-height:34vh;overflow:auto">'+bad.map(qq).join('<br>')+'</div>' : '')+
+        (!r.created && !bad.length? '<div style="margin-top:6px">ไฟล์นี้ไม่มีแถวที่กรอกชื่อนักเรียนไว้เลย</div>':'')+
+        '</div></div>';
+      if(r.created){ ENT_FILE=[]; renderEntries(); drawMyEntries(1); }
+      return false;        /* ไม่ปิดหน้าต่างเอง ให้ผู้ใช้อ่านผลก่อน */
     }, 'นำเข้ารายชื่อ');
 }
 
