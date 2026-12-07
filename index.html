@@ -9967,36 +9967,78 @@ async function entPickFile(input){
     entPreview();
   }catch(e){ ENT_FILE=[]; if(msg) msg.textContent=''; alert(e.message||e); entPreview(); }
 }
-function entPreview(){
+/** ตรวจแถวเดียว — คืนเหตุผลถ้าสมัครไม่ได้ คืนค่าว่างถ้าผ่าน */
+function entWhy(r, A){
+  const a=A[r.act_id];
+  if(!a) return 'ไม่พบรหัสรายการ “'+(r.act_id||'(ว่าง)')+'” ในระบบ';
+  if(!entIsSchool() && !String(r.school_smis||'').trim()) return 'ยังไม่ได้กรอกรหัส SMIS ของโรงเรียน';
+  const n=r.students.length, lo=Number(a.team_min), hi=Number(a.team_max);
+  if(n<lo||n>hi){
+    const need=(String(a.team_min)===String(a.team_max))? ('ทีมละ '+a.team_min+' คนพอดี')
+                                                       : ('ทีมละ '+a.team_min+'–'+a.team_max+' คน');
+    return 'รายการนี้ต้องส่ง'+need+' แต่กรอกมา '+n+' คน — '+
+           (n<lo? 'เพิ่มชื่อนักเรียนอีก '+(lo-n)+' คน' : 'ตัดชื่อออก '+(n-hi)+' คน')+
+           ' ในช่องเดียวกัน คั่นด้วยเครื่องหมาย ,';
+  }
+  const maxCo=Number(a.coaches||0);
+  if(maxCo && r.coaches.length>maxCo)
+    return 'ครูผู้ฝึกสอนได้ไม่เกิน '+maxCo+' คน แต่กรอกมา '+r.coaches.length+' คน';
+  return '';
+}
+/** ตารางตรวจทานก่อนนำเข้า — ทำเครื่องหมายแถวที่มีปัญหาพร้อมบอกวิธีแก้ในแถวนั้นเลย */
+function entPreview(srvErr){
   const box=$('#entPrev'); if(!box) return;
   if(!ENT_FILE.length){ box.innerHTML=''; return; }
   const A={}; (DB.activities||[]).forEach(a=>A[a.act_id]=a);
-  const bad=[];
-  let ok=0;
-  ENT_FILE.forEach(r=>{
-    const a=A[r.act_id];
-    if(!a){ bad.push('แถว '+r.line+': ไม่พบรหัสรายการ '+(r.act_id||'(ว่าง)')); return; }
-    if(!entIsSchool() && !String(r.school_smis||'').trim()){
-      bad.push('แถว '+r.line+': ไม่ได้กรอกรหัส SMIS ของโรงเรียน'); return; }
-    if(r.students.length<Number(a.team_min)||r.students.length>Number(a.team_max)){
-      const need = (String(a.team_min)===String(a.team_max))
-        ? ('ทีมละ '+a.team_min+' คนพอดี') : ('ทีมละ '+a.team_min+'–'+a.team_max+' คน');
-      bad.push('แถว '+r.line+': '+cleanTxt(a.act_name||'')+' ต้องส่ง'+need
-        +' แต่กรอกมา '+r.students.length+' คน'); return; }
-    ok++;
-  });
-  box.innerHTML='<div class="note '+(bad.length?'w':'g')+'"><span>'+(bad.length?'⚠️':'✅')+'</span><div>'+
-    'พร้อมนำเข้า <b>'+ok+'</b> ทีม'+
-    (bad.length? '<div class="hint" style="margin-top:6px">ข้ามไป '+bad.length+' แถว:<br>'+
-       bad.slice(0,8).map(qq).join('<br>')+(bad.length>8?'<br>… และอีก '+(bad.length-8)+' แถว':'')+'</div>':'')+
-    '<div class="hint" style="margin-top:6px">รายการที่สมัครไว้แล้วจะไม่ถูกสร้างซ้ำ</div></div></div>'+
-    '<div class="cb" style="padding:0;overflow:auto;max-height:34vh;margin-top:10px"><table>'+
-    '<thead><tr><th style="width:38px">ที่</th><th>รายการแข่งขัน</th><th>นักเรียน</th><th>ครูผู้ฝึกสอน</th></tr></thead><tbody>'+
-    ENT_FILE.slice(0,60).map((x,i)=>{ const a=A[x.act_id]||{};
-      return `<tr><td class="num">${i+1}</td>
-        <td>${qq(cleanTxt(a.act_name||x.act_id))}<div class="hint">${qq(a.level||'')}</div></td>
-        <td>${qq(x.students.join(' · '))}</td><td>${qq(x.coaches.join(' · '))}</td></tr>`; }).join('')+
-    '</tbody></table></div>'+(ENT_FILE.length>60? '<div class="hint" style="margin-top:6px">แสดง 60 แถวแรกจาก '+ENT_FILE.length+' แถว</div>':'');
+  /* ถ้ามีผลจากเซิร์ฟเวอร์ ให้จับคู่กลับเข้าแถวตามเลขบรรทัด */
+  const srv={};
+  (srvErr||[]).forEach(t=>{ const m=String(t).match(/^แถว\s*(\d+)\s*:\s*([\s\S]*)$/);
+    if(m) srv[m[1]]=m[2]; });
+  ENT_FILE.forEach(r=>{ r._why = srv[String(r.line)] || entWhy(r,A); });
+  const bad=ENT_FILE.filter(r=>r._why), ok=ENT_FILE.length-bad.length;
+  const done=!!srvErr;
+  box.innerHTML='<div class="note '+(bad.length? 'w':'g')+'"><span>'+(bad.length?'⚠️':'✅')+'</span><div>'+
+      (done? '<b>นำเข้าแล้ว '+ok+' ทีม</b>' : '<b>พร้อมนำเข้า '+ok+' ทีม</b>')+
+      (bad.length? ' · มี <b>'+bad.length+'</b> แถวที่ยังสมัครไม่ได้ ดูเหตุผลในคอลัมน์ขวาสุด'
+                 : ' · ตรวจแล้วไม่พบปัญหา')+
+      '<div class="hint" style="margin-top:4px">รายการที่สมัครไว้แล้วจะไม่ถูกสร้างซ้ำ</div></div></div>'+
+    (bad.length? '<div class="row" style="margin-top:9px"><button type="button" class="btn g sm" onclick="entBadExport()">⬇ ดาวน์โหลดเฉพาะแถวที่ต้องแก้</button>'+
+       '<span class="hint">แก้ในไฟล์นี้แล้วนำเข้าซ้ำได้เลย</span></div>' : '')+
+    '<div class="cb" style="padding:0;overflow:auto;max-height:36vh;margin-top:10px"><table>'+
+    '<thead><tr><th style="width:38px">แถว</th><th>รายการแข่งขัน</th><th>นักเรียน</th><th>ครูผู้ฝึกสอน</th><th style="min-width:230px">ผลการตรวจ</th></tr></thead><tbody>'+
+    ENT_FILE.slice(0,80).map(x=>{ const a=A[x.act_id]||{};
+      return `<tr style="${x._why?'background:#FDF1EC':''}">
+        <td class="num" style="color:var(--ink-3)">${x.line}</td>
+        <td>${qq(cleanTxt(a.act_name||x.act_id))}<div class="hint">${qq(a.level||'')}${
+          a.team_min!==undefined? ' · ทีมละ '+(String(a.team_min)===String(a.team_max)? a.team_min : a.team_min+'–'+a.team_max)+' คน':''}</div></td>
+        <td>${qq(x.students.join(' · '))||'<span class="hint">—</span>'}<div class="hint">${x.students.length} คน</div></td>
+        <td>${qq(x.coaches.join(' · '))||'<span class="hint">—</span>'}</td>
+        <td>${x._why? '<span class="pill b">แก้ก่อน</span><div class="hint" style="margin-top:3px;color:var(--bad)">'+qq(x._why)+'</div>'
+                    : '<span class="pill ok">'+(done?'นำเข้าแล้ว':'พร้อมสมัคร')+'</span>'}</td></tr>`;
+    }).join('')+
+    '</tbody></table></div>'+(ENT_FILE.length>80? '<div class="hint" style="margin-top:6px">แสดง 80 แถวแรกจาก '+ENT_FILE.length+' แถว</div>':'');
+}
+/** ดาวน์โหลดเฉพาะแถวที่ยังสมัครไม่ได้ พร้อมคอลัมน์บอกเหตุผล */
+async function entBadExport(){
+  const btn=event&&event.currentTarget;
+  const done=btn? btnBusy(btn,'กำลังสร้างไฟล์…') : ()=>{};
+  try{
+    const XL=await loadXlsx();
+    const A={}; (DB.activities||[]).forEach(a=>A[a.act_id]=a);
+    const bad=ENT_FILE.filter(r=>r._why);
+    if(!bad.length) throw new Error('ไม่มีแถวที่ต้องแก้');
+    const head=ENT_HEAD.concat(['ต้องแก้อะไร']);
+    const rows=bad.map(r=>{ const a=A[r.act_id]||{};
+      return [a.category||'', r.act_id, cleanTxt(a.act_name||''), a.level||'',
+        (a.team_min===undefined?'':(String(a.team_min)===String(a.team_max)? a.team_min : a.team_min+'–'+a.team_max)+' คน'),
+        String(r.school_smis||''), r.school_smis? cleanTxt(schoolName(r.school_smis)):'',
+        r.students.join(', '), r.levels.join(', '), r.coaches.join(', '), r._why];
+    });
+    const wb=XL.utils.book_new();
+    XL.utils.book_append_sheet(wb, XL.utils.aoa_to_sheet([head,...rows]), 'กรอกใบสมัคร');
+    XL.writeFile(wb,'แถวที่ต้องแก้ '+(entIsSchool()? cleanTxt(schoolName(ME.scope)) : 'ใบสมัคร')+'.xlsx');
+  }catch(e){ alert(e.message||e); }
+  done();
 }
 function openEntryImport(){
   if(!ME) return alert('กรุณาเข้าสู่ระบบก่อน');
@@ -10020,15 +10062,9 @@ function openEntryImport(){
       const r=await api('importEntriesBulk',{rows:ENT_FILE});
       /* แสดงผลค้างไว้ในหน้าต่าง ไม่ใช้ alert — จะได้อ่านเหตุผลรายแถวได้ครบ
          ถ้าไม่ได้สร้างสักทีม ให้เปิดหน้าต่างค้างไว้เพื่อให้เห็นว่าติดอะไร */
-      const box=$('#entPrev');
-      const bad=(r.errors||[]);
-      if(box) box.innerHTML='<div class="note '+(r.created? 'g':'w')+'"><span>'+(r.created?'✅':'⚠️')+'</span><div>'+
-        '<b>สมัครให้แล้ว '+r.created+' ทีม</b> · นักเรียน '+r.students+' คน · ครูผู้ฝึกสอน '+(r.coaches||0)+' คน'+
-        (bad.length? '<div style="margin-top:7px">ไม่ได้นำเข้า '+bad.length+' แถว เพราะ</div>'+
-          '<div class="hint" style="margin-top:3px;max-height:34vh;overflow:auto">'+bad.map(qq).join('<br>')+'</div>' : '')+
-        (!r.created && !bad.length? '<div style="margin-top:6px">ไฟล์นี้ไม่มีแถวที่กรอกชื่อนักเรียนไว้เลย</div>':'')+
-        '</div></div>';
-      if(r.created){ ENT_FILE=[]; renderEntries(); drawMyEntries(1); }
+      /* วาดตารางใหม่พร้อมผลจากเซิร์ฟเวอร์ — แถวที่เข้าไม่ได้จะมีเหตุผลกำกับในแถวนั้น */
+      entPreview(r.errors||[]);
+      if(r.created){ renderEntries(); drawMyEntries(1); }
       return false;        /* ไม่ปิดหน้าต่างเอง ให้ผู้ใช้อ่านผลก่อน */
     }, 'นำเข้ารายชื่อ');
 }
