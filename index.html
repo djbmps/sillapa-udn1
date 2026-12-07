@@ -1325,10 +1325,12 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
       <div id="pbLock" style="margin-bottom:12px"></div>
       <div class="row" style="margin-bottom:12px">
         <select id="pbAct" onchange="renderPublish()" style="flex:1;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff"></select>
-        <button class="btn g sm" onclick="printDoc('resultsheet')">🖨️ ใบสรุปผล</button>
+        <button class="btn g sm" onclick="pbPrintDoc6()">🖨️ ใบสรุปผล (DOC.6)</button>
         <button class="btn" id="pbBtn" onclick="publishAct()">ประกาศผลรายการนี้</button>
       </div>
       <div id="pbWarn"></div>
+      <!-- ใบสรุปผล DOC.6 แสดงในหน้านี้เลย ไม่ต้องข้ามไปหน้าเอกสารการแข่งขัน -->
+      <div id="pbDocArea" class="printarea"></div>
       <div class="card" style="margin-top:12px"><div class="cb" style="padding:0;overflow:auto"><table id="pbTbl"></table></div></div>
 
       <!-- กลุ่มที่จัดแข่งเสร็จนอกระบบ — ส่งผลขึ้นระบบทีเดียวด้วยไฟล์ Excel -->
@@ -9729,6 +9731,7 @@ async function unlockScoresNow(){
 let PBCALC=null;
 function renderPublish(){
   resFillGroups();
+  pbCloseDoc6();
   const actId=$('#pbAct').value; if(!actId) return;
   scLoadLock(actId,'pbLock').then(()=>{
     const b=$('#pbBtn'); if(!b) return;
@@ -9757,6 +9760,29 @@ function renderPublish(){
       }).join(''));
   }).catch(e=>{ $('#pbTbl').innerHTML=''; $('#pbWarn').innerHTML='<div class="note b"><span>⚠️</span><div>'+e.message+'</div></div>'; });
 }
+/** ใบสรุปผล DOC.6 — สร้างในหน้าตรวจทาน & ประกาศผลเลย ไม่ต้องข้ามไปหน้าเอกสารการแข่งขัน
+ *  ยังไม่ประกาศผล = พิมพ์ผลที่ระบบคำนวณไว้เป็นใบตรวจทานให้กรรมการลงนามก่อน
+ *  ประกาศผลแล้ว  = พิมพ์ผลที่ประกาศจริง ใช้แนบซองเอกสารได้ */
+async function pbPrintDoc6(){
+  const actId=(($('#pbAct')||{}).value)||'';
+  if(!actId) return alert('กรุณาเลือกรายการแข่งขันก่อน');
+  const box=$('#pbDocArea'); if(!box) return;
+  const act=(actsOf()||[]).find(x=>String(x.act_id)===String(actId));
+  if(!act) return alert('ไม่พบรายการแข่งขัน');
+  box.innerHTML='<div class="note i"><span>⏳</span><div>กำลังสร้างใบสรุปผล…</div></div>';
+  let pub=null;
+  try{ pub=await api('publicResults',{group:entryRound()}); }catch(e){ pub=null; }
+  /* DOC.6 ใช้เฉพาะผลการแข่งขัน ไม่ได้ใช้ใบสมัคร เกณฑ์ หรือตารางแข่ง จึงส่งชุดเปล่าไปได้ */
+  const pack={entries:[],criteria:[],judges:[],assign:[],schedule:[],venues:[],subs:[]};
+  box.innerHTML=`<div class="row noprint" style="margin:0 0 10px;align-items:center">
+      <b>ใบสรุปผลการแข่งขัน (DOC.6)</b><span class="sp" style="flex:1"></span>
+      <button class="btn g sm" onclick="pbCloseDoc6()">ปิด</button>
+      <button class="btn sm" onclick="window.print()">🖨️ พิมพ์</button></div>`
+    + prtSheet('doc6', act, pack, pub);
+  box.scrollIntoView({behavior:'smooth',block:'start'});
+}
+function pbCloseDoc6(){ const b=$('#pbDocArea'); if(b) b.innerHTML=''; }
+
 async function publishAct(){
   if(!ME) return alert('กรุณาเข้าสู่ระบบก่อน');
   if(!confirm('ประกาศผลรายการนี้? หลังประกาศคะแนนจะถูกล็อกทันที')) return;
