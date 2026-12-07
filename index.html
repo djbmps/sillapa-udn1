@@ -4088,7 +4088,7 @@ function setScope(v){
     toast('บัญชีของท่านใช้งานได้เฉพาะ'+groupName(lock)+' จึงเปิดเว็บของกลุ่มอื่นไม่ได้');
     return;
   }
-  SCOPE=v; LS.setItem(K.scope,v); applyScope(); renderAll(); syncUrl();
+  SCOPE=v; LS.setItem(K.scope,v); clearPrintAreas(); applyScope(); renderAll(); syncUrl();
 }
 
 /* ---------- ชื่องาน ครั้งที่ ปีการศึกษา — อ่านจากชีต Config เสมอ ไม่ฝังเลขไว้ในโค้ด ---------- */
@@ -9301,7 +9301,15 @@ function afterEntrySave(all, actId){
   renderEntries(all? all.filter(e=>String(e.act_id)===String(actId)) : null);
 }
 
+/** ล้างกล่องตัวอย่างก่อนพิมพ์ทุกใบ — กันเอกสารของบัญชีหรือขอบเขตก่อนหน้าค้างอยู่
+ *  เช่น โรงเรียนดูตัวอย่างบัญชีรายชื่อไว้ แล้วสลับไปใช้บัญชีของกลุ่ม ใบเดิมต้องไม่ติดมาด้วย */
+function clearPrintAreas(){
+  ['entPrintArea','certArea','cardArea','pbDocArea','docArea'].forEach(id=>{
+    const el=document.getElementById(id); if(el) el.innerHTML='';
+  });
+}
 function renderEntries(pre){
+  const pa=$('#entPrintArea'); if(pa) pa.innerHTML='';
   const act=$('#entAct').value;
   const dist=(SCOPE==='ALL');
   /* บัญชีโรงเรียนสมัครให้ตนเองเท่านั้น จึงไม่ต้องมีตารางรายรายการ — ดูรวมได้ที่ตารางด้านล่าง
@@ -11994,6 +12002,7 @@ function toggleAuth(){ if(ME) logoutNow(); else openLogin(); }
 function logoutNow(){
   if(!ME) return openLogin();
   ME=null; TOKEN=''; LS.removeItem(K.me); LS.removeItem(K.token);
+  clearPrintAreas(); MYENT=null;
   SCOPE='ALL'; LS.setItem(K.scope,'ALL');
   PAGE='home'; setView('public');
   buildScopeSel(); boot();
@@ -12045,6 +12054,7 @@ async function doLogin(){
   try{
     const r=await api('login',{username:$('#lgUser').value.trim(), password:$('#lgPass').value.trim()});
     TOKEN=r.token; ME=r.user; LS.setItem(K.token,TOKEN); LS.setItem(K.me,JSON.stringify(ME));
+    clearPrintAreas(); MYENT=null;      /* เข้าสู่ระบบด้วยบัญชีใหม่ ต้องไม่เหลือเอกสารหรือรายชื่อของบัญชีก่อน */
     /* ระดับที่เข้าใช้งานมาจากบัญชีผู้ใช้เอง ไม่ต้องเลือกหน้าเข้าสู่ระบบอีก
        บัญชีของกลุ่ม/โรงเรียน → เว็บกลุ่มของตน · บัญชีอื่น (เขต/กรรมการคัดเลือก) → ระดับเขต */
     const lk=lockedScope();
