@@ -11340,11 +11340,18 @@ function clearApi(){ API=''; LS.removeItem(K.api); boot().then(()=>renderSetup()
 const JUDGE_SEATS=['ประธานกรรมการ','กรรมการ','กรรมการ','กรรมการ','กรรมการและเลขานุการ'];
 /** ปุ่มลัดจากหน้าให้คะแนน/ประกาศผล → ไปหน้าพิมพ์เอกสาร เลือกเอกสารและรายการให้เสร็จ แล้วสร้างให้เลย */
 function printDoc(kind){
-  /* scoresheet = ใบให้คะแนนเปล่า · results = ผลการจัดอันดับ (สั่งจากหน้าให้คะแนน)
-     resultsheet = ใบสรุปผล (สั่งจากหน้าตรวจทาน & ประกาศผล) */
-  const srcId = (kind==='scoresheet'||kind==='results') ? 'scAct' : 'pbAct';
+  /* scoresheet = ใบให้คะแนนเปล่า → หน้าเอกสารการแข่งขัน
+     results / resultsheet = ใบสรุปผล DOC.6 → อยู่ที่หน้า “ตรวจทาน & ประกาศผล” */
+  if(kind==='results' || kind==='resultsheet'){
+    const aid=(($('#scAct')||{}).value)||(($('#pbAct')||{}).value)||'';
+    const sel=$('#pbAct'); if(sel && aid) sel.value=aid;
+    go('publish');
+    setTimeout(()=>{ try{ pbPrintDoc6(); }catch(e){} }, 800);
+    return;
+  }
+  const srcId = 'scAct';
   const actId = (($('#'+srcId)||{}).value)||'';
-  const want  = kind==='scoresheet' ? 'judgescore' : 'doc6';
+  const want  = 'judgescore';
   go('print');
   setTimeout(()=>{
     const a=(actsOf()||[]).find(x=>x.act_id===actId);
@@ -11366,7 +11373,8 @@ const PRT_DOCS=[
   ['doc3','DOC.3 ลงทะเบียนกรรมการตัดสิน','เวลามา–เวลากลับ และลายมือชื่อกรรมการ',1],
   ['doc4','DOC.4 แบบบันทึกคะแนน','ช่องคะแนนรายเกณฑ์ คะแนนรวม และลายมือชื่อกรรมการ',1],
   ['doc5','DOC.5 แก้ไขชื่อ–สกุล / เปลี่ยนตัว','ใช้เมื่อชื่อไม่ตรง หรือขอเปลี่ยนตัวหน้างาน',0],
-  ['doc6','DOC.6 ใบประกาศผลการแข่งขัน','อันดับ คะแนน และเหรียญรางวัล',0],
+  /* DOC.6 ใบประกาศผลการแข่งขัน ย้ายไปอยู่ที่หน้า “ตรวจทาน & ประกาศผล” แล้ว
+     เพราะต้องใช้คู่กับผลที่คำนวณ/ประกาศของรายการนั้นโดยตรง */
   ['attend','ใบเซ็นชื่อผู้เข้าแข่งขัน','เช็กชื่อนักเรียนหน้างาน',0],
   ['judgescore','ใบให้คะแนนรายกรรมการ','กรรมการแต่ละคนให้คะแนนแยกใบ',0]
 ];
