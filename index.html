@@ -9979,8 +9979,10 @@ function entPreview(){
     if(!entIsSchool() && !String(r.school_smis||'').trim()){
       bad.push('แถว '+r.line+': ไม่ได้กรอกรหัส SMIS ของโรงเรียน'); return; }
     if(r.students.length<Number(a.team_min)||r.students.length>Number(a.team_max)){
-      bad.push('แถว '+r.line+': '+cleanTxt(a.act_name||'')+' ต้องมีนักเรียน '+a.team_min+'–'+a.team_max
-        +' คน (กรอกมา '+r.students.length+' คน)'); return; }
+      const need = (String(a.team_min)===String(a.team_max))
+        ? ('ทีมละ '+a.team_min+' คนพอดี') : ('ทีมละ '+a.team_min+'–'+a.team_max+' คน');
+      bad.push('แถว '+r.line+': '+cleanTxt(a.act_name||'')+' ต้องส่ง'+need
+        +' แต่กรอกมา '+r.students.length+' คน'); return; }
     ok++;
   });
   box.innerHTML='<div class="note '+(bad.length?'w':'g')+'"><span>'+(bad.length?'⚠️':'✅')+'</span><div>'+
