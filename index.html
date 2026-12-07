@@ -9724,6 +9724,9 @@ async function unlockScoresNow(){
 }
 
 /* ---------- ประกาศผล ---------- */
+/* ผลที่ระบบคำนวณไว้ของรายการที่กำลังดูอยู่ — ใช้พิมพ์ใบสรุปผล (DOC.6) ก่อนประกาศผล
+   เพื่อให้กรรมการตรวจทานและลงนามบนกระดาษก่อนกดประกาศจริง */
+let PBCALC=null;
 function renderPublish(){
   resFillGroups();
   const actId=$('#pbAct').value; if(!actId) return;
@@ -9735,6 +9738,9 @@ function renderPublish(){
   });
   api('computeResults',{act_id:actId, group: SCOPE==='ALL'?'':SCOPE}).then(c=>{
     const S=schoolsOf('ALL');
+    PBCALC={act_id:actId, rows:c.rows.map(r=>({
+      act_id:actId, rank:r.rank, total:r.total, medal:r.medal,
+      school:(S.find(x=>String(x.smis)===String(r.school_smis))||{}).school_name||r.school_smis}))};
     const warn=c.rows.filter(r=>r.spread>c.warn_gap);
     $('#pbWarn').innerHTML = warn.length? `<div class="note w"><span>🔔</span><div><b>คะแนนกรรมการต่างกันมาก ${warn.length} ทีม</b>
       — ต่างกันเกิน ${c.warn_gap} คะแนน ควรให้กรรมการหารือก่อนประกาศผล</div></div>`:'';
@@ -11540,14 +11546,25 @@ function prtSheet(kind, act, pack, pub){
   }
 
   if(kind==='doc6'){
-    const rows=((pub&&pub.results)||[]).filter(r=>String(r.act_id)===String(act.act_id))
+    let rows=((pub&&pub.results)||[]).filter(r=>String(r.act_id)===String(act.act_id))
       .sort((a,b)=>Number(a.rank)-Number(b.rank));
-    body=`<div class="dline">ผลการแข่งขัน <b>${title}</b></div>
+    /* ยังไม่ประกาศผล แต่คำนวณไว้แล้วที่หน้า “ตรวจทาน & ประกาศผล”
+       ให้พิมพ์ผลที่คำนวณได้เป็นใบตรวจทาน ให้กรรมการลงนามก่อนกดประกาศจริง */
+    let draft=false;
+    if(!rows.length && typeof PBCALC!=='undefined' && PBCALC
+       && String(PBCALC.act_id)===String(act.act_id) && (PBCALC.rows||[]).length){
+      rows=PBCALC.rows.slice().sort((a,b)=>Number(a.rank)-Number(b.rank));
+      draft=true;
+    }
+    body=`<div class="dline">ผลการแข่งขัน <b>${title}</b>${
+        draft? ' <span class="tiny">(ใบตรวจทาน — ยังไม่ได้ประกาศผล)</span>':''}</div>
       <table><thead><tr><th style="width:150px">อันดับ</th><th>โรงเรียน</th>
         <th style="width:90px">คะแนน</th><th style="width:110px">เหรียญ</th><th style="width:110px">หมายเหตุ</th></tr></thead><tbody>
       ${rows.length? rows.map(r=>`<tr><td>${rankWord(r.rank)}</td><td>${cleanName(r.school||'')}</td>
-          <td class="num">${r.total}</td><td>${r.medal||''}</td><td></td></tr>`).join('')
+          <td class="num">${Number(r.total).toFixed(2)}</td><td>${r.medal||''}</td><td></td></tr>`).join('')
         : blanks(12,5)}</tbody></table>
+      ${draft? '<p class="tiny" style="margin-top:6px">* เป็นผลที่ระบบคำนวณจากคะแนนกรรมการ ยังไม่ได้ประกาศผลในระบบ ' +
+               'ใช้สำหรับให้คณะกรรมการตรวจทานและลงนามก่อนประกาศผลจริง</p>':''}
       <div class="dfoot"><b>กรรมการตัดสิน</b>${prtSignRow()}</div>`;
     return `<div class="sheetdoc">${prtHead(act,'DOC.6')}${body}</div>`;
   }
