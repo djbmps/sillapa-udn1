@@ -1576,8 +1576,13 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
               <select id="prtAct"></select></div>
           </div>
           <label style="display:flex;gap:9px;align-items:center;font-weight:600;font-size:15.8px;cursor:pointer;margin-top:2px">
-            <input type="checkbox" id="prtAllAct" style="width:18px;height:18px">
+            <input type="checkbox" id="prtAllAct" onchange="prtToggleAll()" style="width:18px;height:18px">
             พิมพ์ <b>ทุกรายการในหมวดหมู่นี้</b> ต่อกันทีเดียว (แยกซองละรายการ)</label>
+          <label id="prtOnlyEntLbl" style="display:none;gap:9px;align-items:flex-start;cursor:pointer;margin-top:9px">
+            <input type="checkbox" id="prtOnlyEnt" checked style="width:18px;height:18px;margin-top:2px">
+            <span>ข้าม<b>รายการที่ไม่มีผู้สมัคร</b>
+              <div class="hint" style="margin-top:2px">ไม่ต้องพิมพ์ซองเปล่าของรายการที่ไม่มีโรงเรียนใดส่งเข้าแข่งขัน
+                · เอาเครื่องหมายออกถ้าต้องการแบบฟอร์มเปล่าครบทุกรายการ</div></span></label>
         </div></div>
 
       <div class="card noprint" style="margin-bottom:14px"><div class="ch"><h3>2 · เลือกเอกสารที่จะพิมพ์</h3>
@@ -11358,7 +11363,7 @@ function printDoc(kind){
     const cat=$('#prtCat');
     if(a && cat){ cat.value=a.category||cat.value; prtFillActs(); }
     const sel=$('#prtAct'); if(sel && actId) sel.value=actId;
-    const all=$('#prtAllAct'); if(all) all.checked=false;
+    const all=$('#prtAllAct'); if(all) all.checked=false; prtToggleAll();
     $$('#prtDocs input[type=checkbox]').forEach(c=>{ c.checked = (c.value===want); });
     printDocs();
   }, 450);
@@ -11397,6 +11402,12 @@ function renderPrint(){
     if(cur && cats.indexOf(cur)>=0) cat.value=cur;
     prtFillActs();
   }
+  prtToggleAll();
+}
+/** ตัวเลือก “ข้ามรายการที่ไม่มีผู้สมัคร” มีผลเฉพาะตอนพิมพ์ทั้งหมวดหมู่ */
+function prtToggleAll(){
+  const lb=$('#prtOnlyEntLbl'); if(!lb) return;
+  lb.style.display = (($('#prtAllAct')||{}).checked)? 'flex' : 'none';
 }
 /** เติมรายการแข่งขันของหมวดหมู่ที่เลือก */
 function prtFillActs(){
@@ -11661,6 +11672,22 @@ async function printDocs(){
     const pack=await api('printPack',{group:entryRound(), act_id: all? '' : one});
     let acts=(pack.activities||[]);
     acts = all ? acts.filter(a=>!cat || a.category===cat) : acts.filter(a=>String(a.act_id)===String(one));
+    /* พิมพ์ทั้งหมวดหมู่ = ข้ามรายการที่ไม่มีโรงเรียนใดส่งเข้าแข่งขัน จะได้ไม่เปลืองกระดาษเป็นซองเปล่า
+       ถ้าเลือกรายการเดียวเจาะจง ให้พิมพ์ตามที่สั่งเสมอ แม้ยังไม่มีผู้สมัคร */
+    let skipped=0;
+    if(all && (($('#prtOnlyEnt')||{}).checked)){
+      const has={};
+      (pack.entries||[]).forEach(e=>{ has[String(e.act_id)]=1; });
+      const keep=acts.filter(a=>has[String(a.act_id)]);
+      skipped=acts.length-keep.length;
+      if(!keep.length){
+        area.innerHTML='<div class="note w"><span>📭</span><div><b>ยังไม่มีรายการใดในหมวดหมู่นี้ที่มีผู้สมัคร</b>'
+          +'<div class="hint" style="margin-top:4px">ถ้าต้องการพิมพ์แบบฟอร์มเปล่า ให้เอาเครื่องหมายถูกหน้า '
+          +'“ข้ามรายการที่ไม่มีผู้สมัคร” ออกก่อน</div></div></div>';
+        return;
+      }
+      acts=keep;
+    }
     if(!acts.length){ area.innerHTML='<div class="note w"><span>📭</span><div>ไม่พบรายการแข่งขันที่เลือก</div></div>'; return; }
     let pub=null;
     if(picked.indexOf('doc6')>=0) pub=await api('publicResults',{group:entryRound()}).catch(()=>null);
@@ -11668,7 +11695,8 @@ async function printDocs(){
     acts.forEach(a=>{ picked.forEach(k=>{ const h=prtSheet(k,a,pack,pub); if(h) out.push(h); }); });
     area.innerHTML=out.join('');
     const inf=$('#prtInfo');
-    if(inf) inf.textContent = acts.length+' รายการ × '+picked.length+' ฉบับ = '+out.length+' แผ่น (อย่างน้อย)';
+    if(inf) inf.textContent = acts.length+' รายการ × '+picked.length+' ฉบับ = '+out.length+' แผ่น (อย่างน้อย)'
+      + (skipped? ' · ข้ามรายการที่ไม่มีผู้สมัคร '+skipped+' รายการ' : '');
   }catch(e){ area.innerHTML='<div class="note w"><span>⚠️</span><div>'+e.message+'</div></div>'; }
 }
 
