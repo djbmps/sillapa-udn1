@@ -1274,6 +1274,7 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
     <!-- ---------- ผู้สมัคร ---------- -->
     <section class="page" id="p-entries">
       <div class="hd"><div><h2>ลงทะเบียนแข่งขัน</h2><p id="entSub"></p></div><span class="sp"></span>
+        <button class="btn g sm" onclick="openEntryImport()">📥 นำเข้ารายชื่อจาก Excel</button>
         <button class="btn g sm" onclick="printEntryList()">🖨️ พิมพ์ใบรายชื่อ</button></div>
 
       <!-- กล่องตัวอย่างบัญชีรายชื่อก่อนพิมพ์ — เวลาพิมพ์จะพิมพ์เฉพาะกล่องนี้ -->
@@ -9795,6 +9796,149 @@ async function publishAct(){
     renderPublish(); await refreshPublicViews();
     alert('ประกาศผลแล้ว '+r.published+' ทีม');
   }catch(e){ alert(e.message); }
+}
+
+/* ============ นำเข้ารายชื่อผู้เข้าแข่งขันจากไฟล์ Excel ============
+   โรงเรียนกรอกชื่อนักเรียนและครูผู้ฝึกสอนลงแม่แบบ แล้วอัปกลับทีเดียว
+   แม่แบบมีรายการแข่งขันครบทุกรายการ เลือกกรอกเฉพาะรายการที่จะส่งเข้าแข่งขัน */
+const ENT_HEAD=['กลุ่มสาระ','รหัสรายการ (ห้ามแก้)','รายการแข่งขัน','ระดับชั้น','จำนวนนักเรียน',
+  'รหัส SMIS (ห้ามแก้)','โรงเรียน','รายชื่อนักเรียน (คั่นด้วย ,)','ชั้นของนักเรียน (คั่นด้วย ,)',
+  'ครูผู้ฝึกสอน (คั่นด้วย ,)'];
+let ENT_FILE=[];
+const entIsSchool=()=>!!(ME&&ME.role==='school');
+
+async function entryTemplate(){
+  const btn=event&&event.currentTarget;
+  const done=btn? btnBusy(btn,'กำลังสร้างไฟล์…') : ()=>{};
+  try{
+    const XL=await loadXlsx();
+    const mySm = entIsSchool()? String(ME.scope) : '';
+    const myNm = mySm? cleanTxt(schoolName(mySm)) : '';
+    const acts=actsOf().slice().sort((a,b)=>
+      String(a.category||'').localeCompare(String(b.category||''),'th')
+      || String(a.act_code||a.act_id).localeCompare(String(b.act_code||b.act_id),'th',{numeric:true}));
+    const aoa=[ENT_HEAD, ...acts.map(a=>[a.category||'', a.act_id, cleanTxt(a.act_name||''),
+      a.level||'', (a.team_min===a.team_max? a.team_min : a.team_min+'–'+a.team_max)+' คน',
+      mySm, myNm, '', '', ''])];
+    const sch=[['รหัส SMIS','โรงเรียน','กลุ่มโรงเรียน','ขยายโอกาส'],
+      ...schoolsOf(SCOPE).map(x=>[String(x.smis), cleanTxt(x.school_name),
+        groupName(x.group_code), String(x.is_expansion)==='Y'?'ใช่':''])];
+    const tips=[['วิธีใช้ไฟล์นำเข้ารายชื่อผู้เข้าแข่งขัน'],[''],
+      ['1) กรอกเฉพาะรายการที่จะส่งเข้าแข่งขัน รายการที่ไม่ได้กรอกชื่อนักเรียน ระบบจะข้ามให้เอง'],
+      ['2) ชื่อนักเรียนหลายคนในทีมเดียวกัน ให้คั่นด้วยเครื่องหมายจุลภาค ( , ) ในช่องเดียว'],
+      ['   ตัวอย่าง  ด.ช.สมชาย ใจดี, ด.ญ.สมหญิง เรียนเก่ง'],
+      ['3) ช่อง "ชั้นของนักเรียน" กรอกเรียงตามลำดับชื่อ เช่น ป.5, ป.6 (จะกรอกหรือไม่ก็ได้)'],
+      ['4) ครูผู้ฝึกสอนคั่นด้วยจุลภาคเช่นกัน'],
+      ['5) ห้ามแก้คอลัมน์ "รหัสรายการ" และ "รหัส SMIS" เพราะระบบใช้จับคู่'],
+      ['6) จำนวนนักเรียนต้องตรงตามเกณฑ์ในคอลัมน์ "จำนวนนักเรียน" ไม่งั้นระบบจะข้ามแถวนั้น'],
+      ['7) หนึ่งโรงเรียนสมัครได้รายการละ 1 ทีม ถ้าสมัครไว้แล้วระบบจะไม่สร้างซ้ำ'],
+      ['8) รายการระดับ ม.1-ม.3 สมัครได้เฉพาะโรงเรียนขยายโอกาส'],
+      ['9) บันทึกไฟล์เป็น .xlsx แล้วอัปกลับที่ปุ่ม "นำเข้ารายชื่อจาก Excel"'],[''],
+      [mySm? 'ไฟล์นี้เติมรหัสและชื่อโรงเรียนของท่านมาให้แล้ว ไม่ต้องกรอกเอง'
+           : 'ผู้ดูแลกลุ่ม/เขต ต้องกรอกรหัส SMIS ของโรงเรียนเองทุกแถว ดูได้ที่ชีต "รหัสโรงเรียน"']];
+    const wb=XL.utils.book_new();
+    XL.utils.book_append_sheet(wb, XL.utils.aoa_to_sheet(aoa), 'กรอกใบสมัคร');
+    if(!mySm) XL.utils.book_append_sheet(wb, XL.utils.aoa_to_sheet(sch), 'รหัสโรงเรียน');
+    XL.utils.book_append_sheet(wb, XL.utils.aoa_to_sheet(tips), 'คำแนะนำ');
+    XL.writeFile(wb,'ใบสมัครเข้าแข่งขัน '+(myNm || (SCOPE==='ALL'? districtName() : groupName(SCOPE)))+'.xlsx');
+  }catch(e){ alert(e.message||e); }
+  done();
+}
+
+/** อ่านตารางจากไฟล์ → แถวที่พร้อมส่งเข้าเซิร์ฟเวอร์ */
+function entRows(aoa){
+  const want={act:'รหัสรายการ',smis:'SMIS',stu:'รายชื่อนักเรียน',lv:'ชั้นของนักเรียน',co:'ครูผู้ฝึกสอน'};
+  let hi=-1, col={};
+  for(let i=0;i<Math.min(aoa.length,15);i++){
+    const row=(aoa[i]||[]).map(x=>String(x==null?'':x).trim());
+    if(row.some(c=>c.indexOf('รหัสรายการ')>=0) && row.some(c=>c.indexOf('รายชื่อนักเรียน')>=0)){
+      hi=i;
+      row.forEach((c,j)=>{ Object.keys(want).forEach(k=>{ if(c.indexOf(want[k])>=0 && col[k]===undefined) col[k]=j; }); });
+      break;
+    }
+  }
+  if(hi<0) throw new Error('ไม่พบหัวตาราง — ต้องมีคอลัมน์ “รหัสรายการ” และ “รายชื่อนักเรียน” กรุณาใช้แม่แบบของระบบ');
+  const split=v=>String(v||'').split(/[,\n;·]/).map(x=>x.trim()).filter(Boolean);
+  const out=[];
+  for(let i=hi+1;i<aoa.length;i++){
+    const r=(aoa[i]||[]).map(x=>String(x==null?'':x).trim());
+    const act=col.act!==undefined? r[col.act] : '';
+    const stu=col.stu!==undefined? split(r[col.stu]) : [];
+    if(!act || !stu.length) continue;            /* ไม่ได้กรอกชื่อ = ไม่ได้สมัครรายการนั้น */
+    out.push({ line:i+1, act_id:act,
+      school_smis: col.smis!==undefined? r[col.smis] : '',
+      students: stu,
+      levels: col.lv!==undefined? split(r[col.lv]) : [],
+      coaches: col.co!==undefined? split(r[col.co]) : [] });
+  }
+  return out;
+}
+async function entPickFile(input){
+  const f=input.files&&input.files[0]; if(!f) return;
+  const msg=$('#ent_filemsg');
+  try{
+    if(msg) msg.textContent='กำลังอ่านไฟล์…';
+    const XL=await loadXlsx();
+    const wb=XL.read(await f.arrayBuffer(),{type:'array'});
+    const sh=wb.Sheets['กรอกใบสมัคร']||wb.Sheets[wb.SheetNames[0]];
+    ENT_FILE=entRows(XL.utils.sheet_to_json(sh,{header:1,blankrows:false,defval:''}));
+    if(msg) msg.innerHTML=qq(f.name)+' · พบ <b>'+ENT_FILE.length+'</b> ทีม';
+    entPreview();
+  }catch(e){ ENT_FILE=[]; if(msg) msg.textContent=''; alert(e.message||e); entPreview(); }
+}
+function entPreview(){
+  const box=$('#entPrev'); if(!box) return;
+  if(!ENT_FILE.length){ box.innerHTML=''; return; }
+  const A={}; (DB.activities||[]).forEach(a=>A[a.act_id]=a);
+  const bad=[];
+  let ok=0;
+  ENT_FILE.forEach(r=>{
+    const a=A[r.act_id];
+    if(!a){ bad.push('แถว '+r.line+': ไม่พบรหัสรายการ '+(r.act_id||'(ว่าง)')); return; }
+    if(!entIsSchool() && !String(r.school_smis||'').trim()){
+      bad.push('แถว '+r.line+': ไม่ได้กรอกรหัส SMIS ของโรงเรียน'); return; }
+    if(r.students.length<Number(a.team_min)||r.students.length>Number(a.team_max)){
+      bad.push('แถว '+r.line+': '+cleanTxt(a.act_name||'')+' ต้องมีนักเรียน '+a.team_min+'–'+a.team_max
+        +' คน (กรอกมา '+r.students.length+' คน)'); return; }
+    ok++;
+  });
+  box.innerHTML='<div class="note '+(bad.length?'w':'g')+'"><span>'+(bad.length?'⚠️':'✅')+'</span><div>'+
+    'พร้อมนำเข้า <b>'+ok+'</b> ทีม'+
+    (bad.length? '<div class="hint" style="margin-top:6px">ข้ามไป '+bad.length+' แถว:<br>'+
+       bad.slice(0,8).map(qq).join('<br>')+(bad.length>8?'<br>… และอีก '+(bad.length-8)+' แถว':'')+'</div>':'')+
+    '<div class="hint" style="margin-top:6px">รายการที่สมัครไว้แล้วจะไม่ถูกสร้างซ้ำ</div></div></div>'+
+    '<div class="cb" style="padding:0;overflow:auto;max-height:34vh;margin-top:10px"><table>'+
+    '<thead><tr><th style="width:38px">ที่</th><th>รายการแข่งขัน</th><th>นักเรียน</th><th>ครูผู้ฝึกสอน</th></tr></thead><tbody>'+
+    ENT_FILE.slice(0,60).map((x,i)=>{ const a=A[x.act_id]||{};
+      return `<tr><td class="num">${i+1}</td>
+        <td>${qq(cleanTxt(a.act_name||x.act_id))}<div class="hint">${qq(a.level||'')}</div></td>
+        <td>${qq(x.students.join(' · '))}</td><td>${qq(x.coaches.join(' · '))}</td></tr>`; }).join('')+
+    '</tbody></table></div>'+(ENT_FILE.length>60? '<div class="hint" style="margin-top:6px">แสดง 60 แถวแรกจาก '+ENT_FILE.length+' แถว</div>':'');
+}
+function openEntryImport(){
+  if(!ME) return alert('กรุณาเข้าสู่ระบบก่อน');
+  ENT_FILE=[];
+  openModal('นำเข้ารายชื่อผู้เข้าแข่งขันจาก Excel',
+    `<div class="note i" style="margin-bottom:12px"><span>ℹ️</span><div>
+       ใช้เมื่อมีรายชื่ออยู่ในไฟล์อยู่แล้ว จะได้ไม่ต้องกรอกทีละรายการ ·
+       แม่แบบมีรายการแข่งขันครบทุกรายการ ${entIsSchool()? 'พร้อมรหัสและชื่อโรงเรียนของท่าน' : 'ต้องกรอกรหัส SMIS ของโรงเรียนเอง'}
+       <div class="hint" style="margin-top:4px">ระบบตรวจกติกาให้ทุกข้อเหมือนสมัครทีละรายการ — จำนวนสมาชิกทีม · สมัครซ้ำ · รายการ ม.ต้นสำหรับโรงเรียนขยายโอกาส</div></div></div>
+     <div class="card" style="margin-bottom:12px"><div class="cb">
+       <b style="display:block;margin-bottom:4px">ขั้นที่ 1 · ดาวน์โหลดแม่แบบ แล้วกรอกชื่อใน Excel</b>
+       <div class="row">
+         <button type="button" class="btn g sm" onclick="entryTemplate()">⬇ ดาวน์โหลดแม่แบบใบสมัคร</button>
+         <button type="button" class="btn g sm" onclick="document.getElementById('ent_file').click()">📤 เลือกไฟล์รายชื่อ</button>
+         <input type="file" id="ent_file" accept=".xlsx,.xls,.csv" style="display:none" onchange="entPickFile(this)">
+         <span class="hint" id="ent_filemsg"></span></div>
+     </div></div>
+     <div id="entPrev"></div>`,
+    async()=>{
+      if(!ENT_FILE.length) throw new Error('ยังไม่ได้เลือกไฟล์รายชื่อ');
+      const r=await api('importEntriesBulk',{rows:ENT_FILE});
+      ENT_FILE=[]; renderEntries(); drawMyEntries(1);
+      alert('นำเข้าเรียบร้อย\n\nสมัครให้แล้ว '+r.created+' ทีม · นักเรียน '+r.students+' คน'+
+        ((r.errors&&r.errors.length)? '\n\nข้ามไป '+r.errors.length+' แถว:\n'+r.errors.slice(0,8).join('\n') : ''));
+    }, 'นำเข้ารายชื่อ');
 }
 
 /* ============ นำเข้าผลการแข่งขันจากไฟล์ Excel ============
