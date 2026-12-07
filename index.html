@@ -1770,7 +1770,7 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
     <section class="page" id="p-cards">
       <div class="hd"><div><h2>บัตรประจำตัว</h2><p id="cdSub"></p></div>
         <span class="sp"></span>
-        <button class="btn g" id="cdPrintBtn" onclick="printCards()">👁️ ดูตัวอย่างก่อนพิมพ์</button>
+        <!-- ปุ่มดูตัวอย่างก่อนพิมพ์ย้ายไปอยู่ใต้ตารางรายชื่อ (#cdBar) แล้ว — อยู่ตรงจุดที่เลือกรายชื่อ -->
         <button class="btn" id="cdSaveTplBtn" onclick="saveCardTpl()">บันทึกเทมเพลต</button></div>
 
       <div id="cdPerm"></div>
@@ -1784,7 +1784,7 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
               <div class="fld"><label>ภาพพื้นหลังบัตร</label>
                 <div class="updrop" id="cdDrop"><b>📤 คลิกเพื่อเลือกไฟล์ หรือลากรูปมาวางตรงนี้</b>
                   JPG / PNG / WebP · ระบบย่อและอัปโหลดให้อัตโนมัติ</div>
-                <div class="upbar" id="cdBar"><i></i></div>
+                <div class="upbar" id="cdUpBar"><i></i></div>
                 <div class="upthumb" id="cdThumb" style="display:none"></div>
                 <details style="margin-top:9px"><summary class="hint" style="cursor:pointer">หรือวางลิงก์รูปเอง</summary>
                   <input id="c_bg" oninput="cardPreview()" placeholder="https://…" style="margin-top:7px"></details></div>
@@ -5305,7 +5305,7 @@ function loadCardTpl(){
   $('#c_yph').value=t.y_photo||26; $('#c_pw').value=t.photo_w||35;
   $('#c_yn').value=t.y_name||61; $('#c_yd').value=t.y_detail||67; $('#c_yo').value=t.y_org||76;
   $('#c_no').value=String(t.show_number||'Y');
-  bindUploader('cdDrop','c_bg','cdThumb','cdBar',1600,cardPreview);
+  bindUploader('cdDrop','c_bg','cdThumb','cdUpBar',1600,cardPreview);
   if(t.bg_url) showThumb('cdThumb',t.bg_url,null,DEMO()); else $('#cdThumb').style.display='none';
   const own=curCardOwn(), lvl=(SCOPE==='ALL'? districtName() : groupName(SCOPE));
   const nt=$('#cdTplNote');
@@ -5433,10 +5433,10 @@ function cdDrawBar(){
          <span class="sp" style="flex:1"></span>
          <button class="btn g sm" onclick="CARDSEL={};renderCardList()">ล้างการเลือก</button>
          <button class="btn" onclick="printCards()">👁️ ดูตัวอย่าง / พิมพ์บัตรที่เลือก</button></div>`
-    : `<div class="row" style="align-items:center;padding:4px 2px">
-         <span class="hint">ติ๊กเลือกรายชื่อที่ต้องการ แล้วกดปุ่มทางขวาเพื่อดูตัวอย่างและพิมพ์บัตร</span>
+    : `<div class="row" style="align-items:center;background:var(--line-2);padding:10px 12px;border-radius:11px">
+         <span class="hint">ติ๊กเลือกรายชื่อที่ต้องการ แล้วกดปุ่มทางขวา — หรือดูตัวอย่างทั้งรายการนี้ได้เลย</span>
          <span class="sp" style="flex:1"></span>
-         <button class="btn g sm" onclick="printCards()">👁️ ดูตัวอย่างทั้งหมดในรายการนี้ (${base.length} ใบ)</button></div>`;
+         <button class="btn" onclick="printCards()">👁️ ดูตัวอย่างก่อนพิมพ์ (${base.length} ใบ)</button></div>`;
 }
 function cdToggleAll(){
   const on=$('#cdAll').checked;
