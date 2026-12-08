@@ -2091,11 +2091,12 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
           <span id="gaBadge"></span>
           <button class="btn g sm" onclick="copyAdmApplyLink()">🔗 คัดลอกลิงก์แบบฟอร์ม</button>
           <button class="btn g sm" onclick="openAdmApplyList()">👁️ หน้าดูรายชื่อที่ส่งมา</button>
+          <button class="btn sm" id="gaMailAll" onclick="mailGroupAdminAll()">📧 ส่งรหัสผ่านที่ยังไม่ได้ส่ง</button>
           <button class="btn g sm" onclick="loadGroupAdminApply()">รีเฟรช</button></div>
         <div class="cb">
           <div class="hint" style="margin-bottom:10px">รายชื่อที่กลุ่มโรงเรียนส่งมาจากแบบฟอร์ม
             <b>admin-apply.html</b> (กลุ่มละ 2 คน) · กด “สร้างบัญชี” แล้วระบบจะตั้งชื่อผู้ใช้และรหัสผ่านให้
-            นำไปแจ้งกลับทางอีเมล/เบอร์โทรที่กรอกไว้</div>
+            และ<b>ส่งอีเมลแจ้งไปยังอีเมลที่กรอกไว้ในแบบฟอร์มทันที</b> · ส่งซ้ำได้จากปุ่ม 📧 ในแต่ละแถว</div>
           <div id="gaMsg" style="margin-bottom:10px"></div>
           <div style="overflow:auto"><table id="gaTbl"></table></div>
         </div></div>
@@ -6451,8 +6452,14 @@ function loadGroupAdminApply(){
         <td>${qq(cleanName(x.school||''))}</td>
         <td class="hint">${qq(x.phone||'')}<br>${qq(x.email||'')}</td>
         <td>${done? '<span class="pill ok">สร้างบัญชีแล้ว</span><div class="hint">'+qq(x.username||'')+'</div>'
+                   +'<div class="hint" style="margin-top:3px">'
+                   +(String(x.mailed_at||'').trim()
+                      ? '📧 ส่งอีเมลแล้ว '+qq(String(x.mailed_at).slice(0,16).replace('T',' '))
+                      : '<span style="color:var(--warn)">📧 ยังไม่ได้ส่งอีเมล</span>')+'</div>'
                   : '<span class="pill w">รอพิจารณา</span>'}</td>
-        <td style="white-space:nowrap">${done? ''
+        <td style="white-space:nowrap">${done
+          ? `<button class="btn g sm" title="ส่งชื่อผู้ใช้และรหัสผ่านไปยัง ${qq(x.email||'')}"
+                     onclick="mailGroupAdminOne('${qq(x.req_id)}')">📧 ส่งรหัสผ่าน</button> `
           : `<button class="btn sm" onclick="approveGroupAdmin('${qq(x.req_id)}')">สร้างบัญชี</button> `}
           <button class="btn g sm" onclick="delGroupAdminApply('${qq(x.req_id)}')">ลบ</button></td></tr>`;
     }).join('') || `<tr><td colspan="${head.length}" style="padding:22px;text-align:center;color:var(--ink-3)">
@@ -6463,12 +6470,44 @@ async function approveGroupAdmin(id){
   const x=GAREQ.find(r=>String(r.req_id)===String(id))||{};
   if(!confirm('สร้างบัญชีผู้ดูแลกลุ่มให้ "'+((x.prefix||'')+x.name)+'" ของ '+(x.group_name||x.group_code)+' ?')) return;
   try{
-    const r=await api('approveGroupAdmin',{req_id:id});
-    $('#gaMsg').innerHTML='<div class="note g"><span>✅</span><div><b>สร้างบัญชีแล้ว</b> — '+qq(r.name)+
+    const r=await api('approveGroupAdmin',{req_id:id, site_url:siteUrl()});
+    $('#gaMsg').innerHTML='<div class="note '+(r.mailed?'g':'w')+'"><span>'+(r.mailed?'✅':'⚠️')+'</span><div><b>สร้างบัญชีแล้ว</b> — '+qq(r.name)+
       '<div style="margin-top:6px;font-size:18.3px">ชื่อผู้ใช้ <b>'+qq(r.username)+'</b> · รหัสผ่าน <b>'+qq(r.pass_code)+'</b></div>'+
-      '<div class="hint" style="margin-top:4px">บันทึกไว้แล้วแจ้งกลับให้เจ้าตัว · ดูซ้ำได้ที่ตารางบัญชีด้านบน</div></div></div>';
+      (r.mailed
+        ? '<div class="hint" style="margin-top:4px">📧 ส่งอีเมลแจ้งไปที่ <b>'+qq(r.email||'')+'</b> แล้ว · ดูซ้ำได้ที่ตารางบัญชีด้านบน</div>'
+        : '<div class="hint" style="margin-top:4px">'+qq(r.mail_error||'ยังส่งอีเมลไม่ได้')+
+          '<br>แก้แล้วกดปุ่ม 📧 ในแถวนี้เพื่อส่งใหม่ หรือแจ้งเจ้าตัวทางเบอร์โทรไปก่อน</div>')+
+      '</div></div>';
     loadGroupAdminApply(); searchAccounts();
   }catch(e){ alert(e.message); }
+}
+/** ลิงก์ระบบที่จะแนบไปในอีเมล — ใช้ที่อยู่หน้าเว็บจริงที่กำลังเปิดอยู่ */
+function siteUrl(){ return location.origin+location.pathname; }
+/** ส่งชื่อผู้ใช้/รหัสผ่านซ้ำให้คนเดียว */
+async function mailGroupAdminOne(id){
+  const x=GAREQ.find(r=>String(r.req_id)===String(id))||{};
+  if(!String(x.email||'').trim()) return alert('คนนี้ไม่ได้กรอกอีเมลไว้ในแบบฟอร์ม — แก้อีเมลในชีต GroupAdminApply ก่อน');
+  if(!confirm('ส่งชื่อผู้ใช้และรหัสผ่านของ "'+((x.prefix||'')+x.name)+'"\nไปที่อีเมล '+x.email+' ?')) return;
+  try{
+    const r=await api('notifyGroupAdmin',{req_id:id, site_url:siteUrl()});
+    toast('ส่งอีเมลแล้ว '+r.sent+' ฉบับ'); loadGroupAdminApply();
+  }catch(e){ alert(e.message); }
+}
+/** ส่งให้ทุกคนที่สร้างบัญชีแล้วแต่ยังไม่เคยส่งอีเมล */
+async function mailGroupAdminAll(){
+  const n=GAREQ.filter(x=>String(x.status)==='สร้างบัญชีแล้ว' && !String(x.mailed_at||'').trim()).length;
+  if(!n) return alert('ส่งอีเมลครบทุกคนที่สร้างบัญชีแล้ว — ถ้าต้องการส่งซ้ำ กดปุ่ม 📧 ในแถวนั้น');
+  if(!confirm('ส่งชื่อผู้ใช้และรหัสผ่านทางอีเมลให้ '+n+' คน\nที่สร้างบัญชีแล้วแต่ยังไม่ได้ส่งอีเมล ?')) return;
+  const b=$('#gaMailAll'); if(b){ b.disabled=true; b.textContent='กำลังส่ง…'; }
+  try{
+    const r=await api('notifyGroupAdmin',{site_url:siteUrl()});
+    $('#gaMsg').innerHTML='<div class="note g"><span>📧</span><div><b>ส่งอีเมลแล้ว '+r.sent+' ฉบับ</b>'+
+      ((r.failed&&r.failed.length)? '<div class="hint" style="margin-top:4px">ส่งไม่สำเร็จ '+r.failed.length+' คน: '+qq(r.failed.join(' · '))+'</div>':'')+
+      ((r.quota_left>=0)? '<div class="hint" style="margin-top:4px">โควตาอีเมลคงเหลือวันนี้ '+r.quota_left+' ฉบับ</div>':'')+
+      '</div></div>';
+    loadGroupAdminApply();
+  }catch(e){ alert(e.message); }
+  finally{ if(b){ b.disabled=false; b.textContent='📧 ส่งรหัสผ่านที่ยังไม่ได้ส่ง'; } }
 }
 async function delGroupAdminApply(id){
   if(!confirm('ลบคำขอนี้?')) return;
