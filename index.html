@@ -2300,6 +2300,7 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
       <div class="card" style="margin-bottom:14px"><div class="ch"><h3>พื้นหลังและข้อความ 4 ประเภท</h3>
         <span class="sp"></span><span class="hint">A4 แนวนอน · แนะนำรูป 3508×2480 px</span></div>
         <div class="cb"><div class="tabs" id="caTabs"></div>
+          <div id="tplWarn"></div>
           <div class="grid g2">
             <div>
               <div class="fld"><label>ภาพพื้นหลังเกียรติบัตร</label>
@@ -2323,7 +2324,11 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
                 <div class="fld"><label>ตำแหน่งผู้ลงนาม</label><input id="t_sp" oninput="certPreview()"></div>
               </div>
               <div class="row"><button class="btn" onclick="saveTpl()">บันทึกเทมเพลตนี้</button>
-                <span class="hint">ตัวแปรที่ใช้ได้: {ชื่อผู้รับ} {โรงเรียน} {รายการแข่งขัน} {ระดับชั้น} {ผล} {คะแนน} {อันดับ} {หน่วยงาน} {หน้าที่} {วันที่} {เลขที่}</span></div>
+                <span class="hint">ตัวแปรที่ใช้ได้:
+                  {ชื่อผู้รับ} {โรงเรียน} {รายการแข่งขัน} {ระดับชั้น} {ผล} {คะแนน} {อันดับ}
+                  {หน่วยงาน} {หน้าที่} {วันที่} {เลขที่}
+                  <br>เปลี่ยนตามปีการศึกษาให้อัตโนมัติ: {ชื่องาน} {ครั้งที่} {ปีการศึกษา} {เขตพื้นที่}
+                  — ใช้ตัวแปรเหล่านี้แทนการพิมพ์ “ครั้งที่ 74” ลงไปตรง ๆ ปีหน้าจะได้ไม่ต้องตามแก้</span></div>
             </div>
             <div><label style="font-size:13.8px;font-weight:600">ตัวอย่าง (ย่อขนาด)</label>
               <div id="tplPrev" style="transform-origin:top left;overflow:hidden"></div></div>
@@ -7358,9 +7363,19 @@ function searchCert(){
       : '<div style="padding:26px;text-align:center;color:var(--ink-3)">ไม่พบรายชื่อตามที่ค้นหา</div>';
   }).catch(e=>{ $('#certList').innerHTML='<div style="padding:20px">'+e.message+'</div>'; });
 }
+/** เทมเพลตที่ใช้พิมพ์จริงของผู้รับประเภทนี้
+ *  ถ้ายังไม่เคยบันทึกเทมเพลตของประเภทนั้นไว้ ให้ใช้ข้อความมาตรฐานแทน
+ *  เดิมคืนค่าว่าง ทำให้เกียรติบัตรออกมาเหลือแต่ชื่อ ไม่มีรายการแข่งขัน ผลการแข่งขัน
+ *  โรงเรียน หรือวันที่เลย (เจอกับเกียรติบัตรนักเรียนที่ยังไม่ได้ตั้งค่า) */
+function certTplOf(type){
+  const saved=((CERTCFG&&CERTCFG.templates)||[]).find(t=>t.recipient_type===type);
+  const base=SEED_TPL.find(t=>t.recipient_type===type)||{};
+  if(saved) return saved;
+  return Object.assign({}, base, {bg_url:'', sign_name:'', sign_position:''});
+}
 function makeCert(i){
   const it=CERTITEMS[i]; if(!it) return;
-  const tpl=(CERTCFG.templates||[]).find(t=>t.recipient_type===it.type)||{};
+  const tpl=certTplOf(it.type);
   $('#certArea').innerHTML=certHTML(it,tpl,CERTCFG)+
     `<div class="row noprint" style="justify-content:center;margin-top:10px">
       <button class="btn d" onclick="window.print()">🖨️ พิมพ์ / บันทึก PDF</button>
@@ -7789,8 +7804,23 @@ function caToggle(){
 function pickTpl(el,t){ $$('#caTabs .tab').forEach(x=>x.classList.remove('on')); el.classList.add('on');
   CURTPL=t; loadTpl(); }
 function curTpl(){ return (CERTCFG&&CERTCFG.templates||[]).find(t=>t.recipient_type===CURTPL)||{recipient_type:CURTPL}; }
+/** ประเภทนี้ยังไม่เคยบันทึกเทมเพลตไว้หรือยัง */
+function tplUnsaved(){ return !((CERTCFG&&CERTCFG.templates||[]).find(t=>t.recipient_type===CURTPL)); }
 function loadTpl(){
   const t=curTpl();
+  /* ยังไม่เคยบันทึก = ช่องข้อความจะว่างทั้งหมด เติมค่ามาตรฐานให้ดูก่อน
+     และเตือนให้กดบันทึก ไม่งั้นเกียรติบัตรจริงจะไม่มีรายละเอียดกิจกรรมเลย */
+  if(tplUnsaved()){
+    const d=SEED_TPL.find(x=>x.recipient_type===CURTPL)||{};
+    ['line_intro','line_detail','line_org','line_date'].forEach(k=>{ if(!t[k]) t[k]=d[k]||''; });
+  }
+  const warn=$('#tplWarn');
+  if(warn) warn.innerHTML = tplUnsaved()
+    ? '<div class="note w" style="margin-bottom:10px"><span>⚠️</span><div>'+
+      '<b>ประเภทนี้ยังไม่ได้บันทึกเทมเพลต</b> — ข้อความที่เห็นเป็นค่ามาตรฐานที่ระบบเติมให้ชั่วคราว '+
+      'กรุณาตรวจข้อความและ<b>กดปุ่ม “บันทึกเทมเพลต”</b> หนึ่งครั้ง '+
+      'เพื่อให้เกียรติบัตรที่ออกจริงมีรายการแข่งขันและผลการแข่งขันครบถ้วน</div></div>'
+    : '';
   $('#t_bg').value=t.bg_url||''; $('#t_intro').value=t.line_intro||'';
   $('#t_detail').value=t.line_detail||''; $('#t_org').value=t.line_org||'';
   $('#t_yn').value=t.y_name||42; $('#t_yd').value=t.y_detail||52; $('#t_yo').value=t.y_org||60;
