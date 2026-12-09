@@ -2128,6 +2128,8 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
             และ<b>ส่งอีเมลแจ้งไปยังอีเมลที่กรอกไว้ในแบบฟอร์มทันที</b> · ส่งซ้ำได้จากปุ่ม 📧 ในแต่ละแถว</div>
           <div id="gaMsg" style="margin-bottom:10px"></div>
           <div style="overflow:auto"><table id="gaTbl"></table></div>
+          <!-- บัญชีที่สร้างแล้ว เก็บพับไว้ ไม่ปนกับคำขอใหม่ที่ต้องดำเนินการ -->
+          <div id="gaDone" style="margin-top:12px"></div>
         </div></div>
 
       <div class="card" id="rqCard" style="margin-top:14px">
@@ -6562,27 +6564,43 @@ function loadGroupAdminApply(){
     if(bd) bd.innerHTML = GAREQ.length
       ? '<span class="pill '+(wait?'w':'ok')+'">'+(wait? 'รอสร้างบัญชี '+wait+' คน' : 'สร้างบัญชีครบแล้ว')+'</span>'
       : '<span class="hint">ยังไม่มีคำขอ</span>';
-    const head=['กลุ่มโรงเรียน','คนที่','ชื่อ-สกุล','ตำแหน่ง','โรงเรียน','ติดต่อ','สถานะ','จัดการ'];
-    tbl(box, head, GAREQ.map((x,i)=>{
-      const done=String(x.status)==='สร้างบัญชีแล้ว';
-      return `<tr><td><b>${qq(x.group_name||x.group_code)}</b></td>
+    /* ตารางหลักเหลือเฉพาะคำขอที่ยังไม่ได้สร้างบัญชี — กดสร้างแล้วแถวหายไปอยู่ในรายชื่อบัญชีด้านล่าง
+       เพราะงานที่ต้องทำคือ "คำขอใหม่" ไม่ใช่รายชื่อที่จัดการไปแล้ว */
+    const pend=GAREQ.filter(x=>String(x.status)!=='สร้างบัญชีแล้ว');
+    const made=GAREQ.filter(x=>String(x.status)==='สร้างบัญชีแล้ว');
+    const head=['กลุ่มโรงเรียน','คนที่','ชื่อ-สกุล','ตำแหน่ง','โรงเรียน','ติดต่อ','จัดการ'];
+    tbl(box, head, pend.map(x=>`<tr><td><b>${qq(x.group_name||x.group_code)}</b></td>
         <td class="num">${qq(x.seq)}</td>
         <td>${qq((x.prefix||'')+x.name)}</td><td>${qq(x.position||'')}</td>
         <td>${qq(cleanName(x.school||''))}</td>
         <td class="hint">${qq(x.phone||'')}<br>${qq(x.email||'')}</td>
-        <td>${done? '<span class="pill ok">สร้างบัญชีแล้ว</span><div class="hint">'+qq(x.username||'')+'</div>'
-                   +'<div class="hint" style="margin-top:3px">'
-                   +(String(x.mailed_at||'').trim()
-                      ? '📧 ส่งอีเมลแล้ว '+qq(String(x.mailed_at).slice(0,16).replace('T',' '))
-                      : '<span style="color:var(--warn)">📧 ยังไม่ได้ส่งอีเมล</span>')+'</div>'
-                  : '<span class="pill w">รอพิจารณา</span>'}</td>
-        <td style="white-space:nowrap">${done
-          ? `<button class="btn g sm" title="ส่งชื่อผู้ใช้และรหัสผ่านไปยัง ${qq(x.email||'')}"
-                     onclick="mailGroupAdminOne('${qq(x.req_id)}')">📧 ส่งรหัสผ่าน</button> `
-          : `<button class="btn sm" onclick="approveGroupAdmin('${qq(x.req_id)}')">สร้างบัญชี</button> `}
-          <button class="btn g sm" onclick="delGroupAdminApply('${qq(x.req_id)}')">ลบ</button></td></tr>`;
-    }).join('') || `<tr><td colspan="${head.length}" style="padding:22px;text-align:center;color:var(--ink-3)">
-      ยังไม่มีกลุ่มใดส่งรายชื่อเข้ามา — ส่งลิงก์แบบฟอร์มให้กลุ่มโรงเรียนได้จากปุ่มด้านบน</td></tr>`);
+        <td style="white-space:nowrap">
+          <button class="btn sm" onclick="approveGroupAdmin('${qq(x.req_id)}')">🔑 สร้างบัญชี &amp; ส่งอีเมล</button>
+          <button class="btn g sm" onclick="delGroupAdminApply('${qq(x.req_id)}')">ลบ</button></td></tr>`).join('')
+      || `<tr><td colspan="${head.length}" style="padding:22px;text-align:center;color:var(--ink-3)">${
+            made.length
+              ? '✅ ไม่มีคำขอใหม่ที่รอดำเนินการ — บัญชีที่สร้างแล้วดูได้ด้านล่าง'
+              : 'ยังไม่มีกลุ่มใดส่งรายชื่อเข้ามา — ส่งลิงก์แบบฟอร์มให้กลุ่มโรงเรียนได้จากปุ่มด้านบน'}</td></tr>`);
+    /* บัญชีที่สร้างแล้ว — พับเก็บไว้ แต่ยังกดส่งรหัสผ่านซ้ำได้ */
+    const mb=$('#gaDone');
+    if(mb) mb.innerHTML = made.length
+      ? `<details><summary class="hint" style="cursor:pointer">บัญชีผู้ดูแลกลุ่มที่สร้างแล้ว ${made.length} คน — กดเพื่อดูหรือส่งรหัสผ่านซ้ำ</summary>
+           <div style="overflow:auto;margin-top:8px"><table id="gaDoneTbl"></table></div></details>`
+      : '';
+    if(made.length) tbl($('#gaDoneTbl'),
+      ['กลุ่มโรงเรียน','คนที่','ชื่อ-สกุล','โรงเรียน','ชื่อผู้ใช้','อีเมลแจ้งรหัส','จัดการ'],
+      made.map(x=>`<tr><td><b>${qq(x.group_name||x.group_code)}</b></td>
+        <td class="num">${qq(x.seq)}</td>
+        <td>${qq((x.prefix||'')+x.name)}<div class="hint">${qq(x.email||'')}</div></td>
+        <td>${qq(cleanName(x.school||''))}</td>
+        <td><code>${qq(x.username||'')}</code></td>
+        <td class="hint">${String(x.mailed_at||'').trim()
+            ? '📧 ส่งแล้ว<br>'+tsTh(x.mailed_at)
+            : '<span style="color:var(--warn)">ยังไม่ได้ส่ง</span>'}</td>
+        <td style="white-space:nowrap">
+          <button class="btn g sm" title="ส่งชื่อผู้ใช้และรหัสผ่านไปยัง ${qq(x.email||'')}"
+                  onclick="mailGroupAdminOne('${qq(x.req_id)}')">📧 ส่งรหัสผ่าน</button>
+          <button class="btn g sm" onclick="delGroupAdminApply('${qq(x.req_id)}')">ลบ</button></td></tr>`).join(''));
   }).catch(e=>{ $('#gaMsg').innerHTML='<div class="note b"><span>⚠️</span><div>'+qq(e.message)+'</div></div>'; });
 }
 async function approveGroupAdmin(id){
