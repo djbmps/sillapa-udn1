@@ -1082,7 +1082,9 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
         <button class="nv" data-p="perm" data-role="district_admin,group_admin" data-perm="perm"><i>🔐</i>เปิด-ปิดระบบ &amp; สิทธิ์การพิมพ์</button>
         <button class="nv" data-p="admins" data-role="district_admin,group_admin" data-owner="1"><i>👥</i>จัดการผู้ดูแล</button>
         <button class="nv" data-p="backup" data-role="district_admin,group_admin" data-owner="1"><i>💾</i>สำรอง &amp; กู้คืนข้อมูล</button>
-        <button class="nv" data-p="season" data-role="district_admin,group_admin" data-owner="1"><i>🗄️</i>ปีการศึกษา &amp; ล้างข้อมูล</button>
+        <!-- ปีการศึกษาและการล้างข้อมูลเป็นงานของเขตเท่านั้น — กลุ่มโรงเรียนไม่เห็นเมนูนี้
+             กันการล้างคะแนน/ใบสมัครของกลุ่มทิ้งโดยไม่ตั้งใจ -->
+        <button class="nv" data-p="season" data-role="district_admin" data-owner="1"><i>🗄️</i>ปีการศึกษา &amp; ล้างข้อมูล</button>
       </div></div>
 
       <div class="ng" data-sec="out"><span class="ngh" onclick="togSec(this)">ออกจากหลังบ้าน<i class="cv">▾</i></span><div class="ngb">
@@ -2945,14 +2947,14 @@ function demoApi(action,p){
       bk.counts={}; Object.keys(bk).forEach(k=>{ if(bk[k]&&bk[k].length!==undefined) bk.counts[k]=bk[k].length; });
       return bk; }
     case 'resetData':{ if(!ME) throw new Error('กรุณาเข้าสู่ระบบ');
+      /* ล้างข้อมูลเป็นงานของเขตเท่านั้น (ตรงกับฝั่งเซิร์ฟเวอร์) */
+      if(ME.role!=='district_admin') throw new Error('การล้างข้อมูลทำได้เฉพาะผู้ดูแลเขตเท่านั้น');
       if(String(p.confirm||'').trim()!=='ล้างข้อมูล') throw new Error('ยังไม่ได้ยืนยัน — ต้องพิมพ์คำว่า “ล้างข้อมูล” ให้ตรงก่อน');
       const lv=p.level;
-      if(lv==='season'){
-        if(ME.role!=='district_admin') throw new Error('การเริ่มปีการศึกษาใหม่ทำได้เฉพาะผู้ดูแลเขตเท่านั้น');
-        if(p.scope&&p.scope!=='ALL') throw new Error('การเริ่มปีการศึกษาใหม่ต้องทำที่ระดับเขต (ทุกกลุ่มพร้อมกัน)');
-      }
+      if(lv==='season' && p.scope && p.scope!=='ALL')
+        throw new Error('การเริ่มปีการศึกษาใหม่ต้องทำที่ระดับเขต (ทุกกลุ่มพร้อมกัน)');
       if(['scores','entries','season'].indexOf(lv)<0) throw new Error('ไม่รู้จักระดับการล้างข้อมูล');
-      const rg=(ME.role==='group_admin')?ME.scope:((p.scope&&p.scope!=='ALL')?p.scope:'');
+      const rg=((p.scope&&p.scope!=='ALL')?p.scope:'');
       const es=MEM.entries.filter(e=>!rg||e.group_code===rg);
       const rm={}; es.forEach(e=>rm[e.entry_id]=1);
       const drop=r=>!rg||rm[r.entry_id];
@@ -8329,6 +8331,10 @@ function go(p){
     p = (ME.role==='school') ? 'cert' : 'dash'; }
   if(ME && ME.role==='selector' && isAdminPage(p) && p!=='judgeapp') p='judgeapp';
   /* กันคนที่ไม่มีสิทธิ์เปิดหน้านั้น แม้จะพิมพ์ลิงก์เข้ามาเอง */
+  /* ปีการศึกษาและการล้างข้อมูลเป็นของเขตเท่านั้น กลุ่มพิมพ์ลิงก์เข้ามาเองก็เข้าไม่ได้ */
+  if(ME && ME.role==='group_admin' && p==='season'){
+    alert('หน้า “ปีการศึกษา & ล้างข้อมูล” สงวนไว้สำหรับสำนักงานเขตพื้นที่การศึกษาเท่านั้น'); p='dash';
+  }
   if(ME && (ME.role==='district_admin'||ME.role==='group_admin')){
     if(OWNER_PAGES.indexOf(p)>=0 && !ME.own){
       alert('หน้านี้สงวนไว้สำหรับผู้ดูแลหลักเท่านั้น'); p='dash';
