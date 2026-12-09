@@ -1277,6 +1277,9 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
         <button class="btn g sm" onclick="openEntryImport()">📥 นำเข้ารายชื่อจาก Excel</button>
         <button class="btn g sm" onclick="printEntryList()">🖨️ พิมพ์ใบรายชื่อ</button></div>
 
+      <!-- แจ้งช่วงเวลารับสมัครที่กลุ่มกำหนดไว้ -->
+      <div id="entRegWin"></div>
+
       <!-- กล่องตัวอย่างบัญชีรายชื่อก่อนพิมพ์ — เวลาพิมพ์จะพิมพ์เฉพาะกล่องนี้ -->
       <div id="entPrintArea" class="printarea"></div>
 
@@ -1689,6 +1692,30 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
                 <div class="hint" style="margin-top:3px">ติ๊กเมื่อจัดแบนเนอร์ ข่าว และข้อมูลเรียบร้อยพร้อมเผยแพร่
                   — เป็นป้ายบอกความพร้อมให้เขตเห็นในหน้ากลุ่มโรงเรียน 20 กลุ่ม
                   ไม่ได้ปิดกั้นการเข้าดู เว็บกลุ่มเปิดดูได้ตลอดอยู่แล้ว</div></span></label></div>
+          <!-- ช่วงเวลาที่โรงเรียนในกลุ่มลงทะเบียนแข่งขันได้ — เฉพาะหน้าเว็บของกลุ่ม -->
+          <div class="fld" id="fld_regwin" style="display:none">
+            <label>ช่วงเวลาเปิดให้โรงเรียนลงทะเบียนแข่งขัน</label>
+            <label style="display:flex;gap:9px;align-items:flex-start;cursor:pointer;
+                          border:1px solid var(--line);border-radius:11px;padding:11px 13px">
+              <input type="checkbox" id="st_reg_limit" onchange="regWinToggle()" style="width:18px;height:18px;margin-top:2px">
+              <span><b>กำหนดช่วงเวลารับสมัครของกลุ่ม</b>
+                <div class="hint" style="margin-top:3px">ไม่ติ๊ก = เปิดให้สมัครตลอดเวลา (ค่าเดิมของระบบ)
+                  · ติ๊กแล้วโรงเรียนจะสมัครและแก้ไขใบสมัครได้เฉพาะในช่วงที่กำหนด
+                  นอกช่วงนี้ระบบจะไม่ให้บันทึก และขึ้นข้อความแจ้งเหตุผลให้ครูทราบ
+                  <br><b>ผู้ดูแลกลุ่มและเขตยังแก้ไขให้โรงเรียนได้ตลอด</b> แม้อยู่นอกช่วงเวลา</div></span></label>
+            <div id="regWinBox" style="display:none;margin-top:10px">
+              <label style="display:flex;gap:9px;align-items:center;cursor:pointer;margin-bottom:9px">
+                <input type="checkbox" id="st_reg_open" style="width:18px;height:18px">
+                <span><b>ขณะนี้เปิดรับสมัคร</b> <span class="hint">— เอาเครื่องหมายออกเพื่อปิดรับทันทีโดยไม่ต้องรอถึงวันปิด</span></span></label>
+              <div class="grid g2">
+                <div class="fld"><label>เปิดรับตั้งแต่วันที่</label><div id="st_reg_open_at_wrap"></div></div>
+                <div class="fld"><label>ปิดรับวันที่</label><div id="st_reg_close_at_wrap"></div></div>
+              </div>
+              <div class="fld" style="margin-bottom:0"><label>ข้อความแจ้งเมื่อปิดรับ <span class="hint">(เว้นว่างได้)</span></label>
+                <input id="st_reg_note" placeholder="เช่น ปิดรับสมัครแล้ว ติดต่อผู้ดูแลกลุ่มที่ 08x-xxx-xxxx"></div>
+              <div class="hint" id="st_regHint" style="margin-top:8px"></div>
+            </div>
+          </div>
           <div class="fld" id="fld_entdetail"><label>หน้าผู้เข้าแข่งขันสาธารณะ — แสดงละเอียดแค่ไหน</label>
             <select id="st_pub_entry_detail">
               <option value="full">ชื่อนักเรียนและครูผู้ฝึกสอน (แบบเว็บ สพฐ.)</option>
@@ -4977,10 +5004,36 @@ function renderSite(){
   if(fo){ fo.style.display = isDist?'none':'';
     const cb=$('#st_site_open');
     if(cb) cb.checked = String((gRow||{}).site_open||'').toUpperCase()==='Y'; }
+  /* ช่วงเวลาเปิดรับสมัครของกลุ่ม — มีเฉพาะเว็บกลุ่ม เขตไม่ต้องมี */
+  const fr=$('#fld_regwin');
+  if(fr){
+    fr.style.display = isDist?'none':'';
+    const flag=String((gRow||{}).reg_open||'').toUpperCase();
+    const lim=$('#st_reg_limit'); if(lim) lim.checked = (flag==='Y'||flag==='N');
+    const ro=$('#st_reg_open'); if(ro) ro.checked = (flag!=='N');
+    dateSelSet('st_reg_open_at',  (gRow||{}).reg_open_at||'');
+    dateSelSet('st_reg_close_at', (gRow||{}).reg_close_at||'');
+    const nt=$('#st_reg_note'); if(nt) nt.value=(gRow||{}).reg_note||'';
+    regWinToggle();
+  }
   const _ssn=$('#siteScopeNote'); if(_ssn) _ssn.innerHTML = isDist
     ? 'แบนเนอร์ชุดนี้แสดงบน<b>หน้าเว็บสาธารณะระดับเขต</b> · แต่ละกลุ่มตั้งแบนเนอร์ของตัวเองแยกได้'
     : 'แบนเนอร์ชุดนี้แสดงเฉพาะ<b>หน้าเว็บของ '+groupName(SCOPE)+'</b> · ถ้าเว้นว่างจะใช้ค่าเริ่มต้นของระบบ';
   previewBanner();
+}
+/** เปิด/ปิดกล่องตั้งช่วงเวลารับสมัคร และสรุปให้อ่านเข้าใจว่าตอนนี้โรงเรียนสมัครได้หรือไม่ */
+function regWinToggle(){
+  const on=(($('#st_reg_limit')||{}).checked);
+  const box=$('#regWinBox'); if(box) box.style.display = on? '':'none';
+  const h=$('#st_regHint'); if(!h) return;
+  if(!on){ h.innerHTML=''; return; }
+  const a=dateSelVal('st_reg_open_at'), b=dateSelVal('st_reg_close_at');
+  const openNow=(($('#st_reg_open')||{}).checked);
+  h.innerHTML = !openNow
+    ? '⛔ ขณะนี้<b>ปิดรับสมัคร</b> — โรงเรียนจะสมัครและแก้ไขใบสมัครไม่ได้จนกว่าจะติ๊ก “ขณะนี้เปิดรับสมัคร”'
+    : '✅ เปิดรับสมัคร'+((a||b)
+        ? ' ระหว่างวันที่ '+(a? thDateLong(a):'— (ไม่จำกัดวันเริ่ม)')+' ถึง '+(b? thDateLong(b):'— (ไม่จำกัดวันสิ้นสุด)')
+        : ' (ยังไม่กำหนดวัน = เปิดตลอด)');
 }
 function previewBanner(){
   const u=$('#st_banner_url').value.trim();
@@ -5001,7 +5054,13 @@ async function saveSite(){
      ถ้าไม่ส่งชื่อนี้ไปด้วย ข้อความที่กลุ่มพิมพ์จะหายทุกครั้งที่บันทึก */
   if(SCOPE!=='ALL'){ o.tagline=o.banner_note;
     o.open_at=dateSelVal('st_open_at'); o.close_at=dateSelVal('st_close_at');
-    o.site_open = (($('#st_site_open')||{}).checked? 'Y':'N'); }
+    o.site_open = (($('#st_site_open')||{}).checked? 'Y':'N');
+    /* ช่วงเวลารับสมัครของกลุ่ม — ไม่ติ๊ก "กำหนดช่วงเวลา" = ส่งค่าว่าง แปลว่าเปิดตลอด */
+    const lim=(($('#st_reg_limit')||{}).checked);
+    o.reg_open      = lim? ((($('#st_reg_open')||{}).checked)? 'Y':'N') : '';
+    o.reg_open_at   = lim? dateSelVal('st_reg_open_at')  : '';
+    o.reg_close_at  = lim? dateSelVal('st_reg_close_at') : '';
+    o.reg_note      = lim? ($('#st_reg_note').value||'').trim() : ''; }
   const btn=document.querySelector('#p-site .hd .btn');
   if(btn){ btn.disabled=true; btn.textContent='⏳ กำลังบันทึก…'; }
   try{ await api('saveSiteSettings',o);
@@ -7312,7 +7371,8 @@ function certHTML(it,tpl,cfg){
        ? `<div class="seal"><div class="l"></div>(${qq(tpl.sign_name||'')})<br>${qq(tpl.sign_position||'')}</div>`
        : '' /* ยังไม่ได้ตั้งชื่อผู้ลงนาม — ไม่ต้องพิมพ์วงเล็บว่าง ( ) ติดไปบนเกียรติบัตร */ }
     <div style="position:absolute;right:16mm;top:13mm;text-align:right;font-size:12.3px;color:#6B5A3C">เลขที่ ${certNo(it,cfg)}</div>
-    <div style="position:absolute;left:16mm;top:13mm;text-align:center">${qrSvg(certVerifyUrl(it,cfg),20)}
+    <!-- คิวอาร์โค้ดตรวจสอบ — มุมล่างขวาของเกียรติบัตร ไม่บังหัวกระดาษและลายเซ็นที่อยู่กึ่งกลาง -->
+    <div style="position:absolute;right:14mm;bottom:11mm;text-align:center">${qrSvg(certVerifyUrl(it,cfg),20)}
       <div style="font-size:10.3px;color:#6B5A3C;margin-top:1.5mm;letter-spacing:.2px">สแกนตรวจสอบ</div></div>
   </div>`;
 }
@@ -9451,6 +9511,51 @@ function clearPrintAreas(){
     const el=document.getElementById(id); if(el) el.innerHTML='';
   });
 }
+/** ช่วงเวลาที่กลุ่มเปิดให้โรงเรียนลงทะเบียน — อ่านจากทะเบียนกลุ่มที่โหลดมาแล้ว
+ *  ไม่ได้ตั้งค่าไว้ = เปิดตลอด (คืน {set:false}) */
+function regWinOf(groupCode){
+  const g=(DB.groups||[]).find(x=>String(x.group_code)===String(groupCode||''))||{};
+  const flag=String(g.reg_open||'').toUpperCase();
+  const from=dstr(g.reg_open_at||''), to=dstr(g.reg_close_at||'');
+  const note=String(g.reg_note||'');
+  if(flag!=='Y'&&flag!=='N') return {set:false, open:true, open_at:from, close_at:to, note:''};
+  const today=beToday();
+  let open=(flag==='Y'), why='';
+  if(!open) why = note||'กลุ่มโรงเรียนปิดรับการลงทะเบียนแข่งขันแล้ว';
+  else if(from && today<from){ open=false; why='จะเปิดให้ลงทะเบียนวันที่ '+thDateLong(from); }
+  else if(to && today>to){ open=false; why='ปิดรับการลงทะเบียนแล้วเมื่อ '+thDateLong(to); }
+  return {set:true, open:open, note:why, open_at:from, close_at:to, reg_note:note};
+}
+/** แถบแจ้งสถานะการรับสมัครบนหน้าลงทะเบียนแข่งขัน */
+function entDrawRegWin(){
+  const box=$('#entRegWin'); if(!box) return;
+  box.innerHTML='';
+  if(SCOPE==='ALL') return;                       /* ระดับเขตไม่ใช้ช่วงเวลาของกลุ่ม */
+  const w=regWinOf(SCOPE);
+  if(!w.set) return;                              /* กลุ่มไม่ได้กำหนดช่วงเวลา = เปิดตลอด */
+  const isSchool=!!(ME&&ME.role==='school');
+  const span=(w.open_at||w.close_at)
+    ? (w.open_at? thDateLong(w.open_at):'—')+' ถึง '+(w.close_at? thDateLong(w.close_at):'—')
+    : 'ไม่กำหนดวัน';
+  if(w.open){
+    box.innerHTML='<div class="note g" style="margin-bottom:12px"><span>🟢</span><div>'+
+      '<b>เปิดรับการลงทะเบียนแข่งขัน</b> — '+qq(span)+'</div></div>';
+  }else{
+    box.innerHTML='<div class="note w" style="margin-bottom:12px"><span>🔒</span><div>'+
+      '<b>ขณะนี้ปิดรับการลงทะเบียนแข่งขัน</b> — '+qq(w.note)+
+      '<div class="hint" style="margin-top:4px">ช่วงเวลาที่เปิด '+qq(span)+
+      (isSchool
+        ? ' · โรงเรียนจะสมัครหรือแก้ไขใบสมัครไม่ได้ หากจำเป็นต้องแก้ กรุณาติดต่อผู้ดูแลระบบของกลุ่มโรงเรียน'
+        : ' · โรงเรียนสมัครและแก้ไขเองไม่ได้ แต่<b>ผู้ดูแลกลุ่มและเขตยังแก้ไขให้ได้ตามปกติ</b>')+
+      '</div></div></div>';
+  }
+  /* บัญชีโรงเรียน: ปิดปุ่มเพิ่มผู้สมัครไปเลย จะได้ไม่กรอกเสียเวลาแล้วบันทึกไม่ได้ */
+  if(isSchool){
+    const ab=$('#entAddBtn');
+    if(ab){ ab.disabled=!w.open; ab.style.opacity=w.open?'':'.5';
+            ab.title = w.open? '' : 'อยู่นอกช่วงเวลาที่กลุ่มเปิดให้ลงทะเบียน'; }
+  }
+}
 function renderEntries(pre){
   const pa=$('#entPrintArea'); if(pa) pa.innerHTML='';
   const act=$('#entAct').value;
@@ -9461,6 +9566,7 @@ function renderEntries(pre){
   $('#entSub').textContent = dist? 'ระดับเขต · เฉพาะทีมตัวแทนที่โอนมาจากกลุ่มโรงเรียน' : groupName(SCOPE);
   const ab=$('#entAddBtn'); if(ab) ab.style.display = dist? 'none':'';
   const nt=$('#entDistrictNote'); if(nt) nt.style.display = dist? 'flex':'none';
+  entDrawRegWin();
   const tw=$('#entTblWrap'); if(tw) tw.style.display = isSchool? 'none':'';
   const hint=$('#entPickHint');
   if(hint) hint.textContent = isSchool
