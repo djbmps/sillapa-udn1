@@ -1586,9 +1586,9 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
           <label style="display:flex;gap:9px;align-items:center;font-weight:600;font-size:15.8px;cursor:pointer;margin-top:2px">
             <input type="checkbox" id="prtAllAct" onchange="prtToggleAll()" style="width:18px;height:18px">
             พิมพ์ <b>ทุกรายการในหมวดหมู่นี้</b> ต่อกันทีเดียว (แยกซองละรายการ)</label>
-          <label id="prtOnlyEntLbl" style="display:none;gap:9px;align-items:flex-start;cursor:pointer;margin-top:9px">
+          <label id="prtOnlyEntLbl" style="display:flex;gap:9px;align-items:flex-start;cursor:pointer;margin-top:9px">
             <input type="checkbox" id="prtOnlyEnt" checked style="width:18px;height:18px;margin-top:2px">
-            <span>ข้าม<b>รายการที่ไม่มีผู้สมัคร</b>
+            <span>ข้าม<b>รายการที่ไม่มีผู้สมัคร</b><span class="hint" id="prtOnlyEntNote"></span>
               <div class="hint" style="margin-top:2px">ไม่ต้องพิมพ์ซองเปล่าของรายการที่ไม่มีโรงเรียนใดส่งเข้าแข่งขัน
                 · เอาเครื่องหมายออกถ้าต้องการแบบฟอร์มเปล่าครบทุกรายการ</div></span></label>
         </div></div>
@@ -11827,10 +11827,16 @@ function renderPrint(){
   }
   prtToggleAll();
 }
-/** ตัวเลือก “ข้ามรายการที่ไม่มีผู้สมัคร” มีผลเฉพาะตอนพิมพ์ทั้งหมวดหมู่ */
+/** ตัวเลือก “ข้ามรายการที่ไม่มีผู้สมัคร” แสดงไว้ตลอด ไม่ซ่อน
+ *  (เดิมซ่อนไว้จนกว่าจะติ๊ก “พิมพ์ทุกรายการ” ทำให้ผู้ใช้ไม่รู้ว่ามีตัวเลือกนี้อยู่)
+ *  แต่มีผลจริงเฉพาะตอนพิมพ์ทั้งหมวดหมู่ จึงทำให้จางลงพร้อมบอกเหตุผลเมื่อยังไม่ได้ติ๊ก */
 function prtToggleAll(){
   const lb=$('#prtOnlyEntLbl'); if(!lb) return;
-  lb.style.display = (($('#prtAllAct')||{}).checked)? 'flex' : 'none';
+  const on=!!(($('#prtAllAct')||{}).checked);
+  lb.style.display='flex';
+  lb.style.opacity = on? '1' : '.55';
+  const nt=$('#prtOnlyEntNote');
+  if(nt) nt.textContent = on? '' : ' (ใช้เมื่อติ๊ก “พิมพ์ทุกรายการในหมวดหมู่นี้” ด้านบน)';
 }
 /** เติมรายการแข่งขันของหมวดหมู่ที่เลือก */
 function prtFillActs(){
