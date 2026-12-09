@@ -10869,13 +10869,15 @@ async function doResetReq(id, decision){
     catch(e){ alert(e.message); }
     return;
   }
-  if(!confirm('ออกรหัสผ่านใหม่ให้บัญชีนี้?')) return;
+  if(!confirm('ออกรหัสผ่านใหม่ให้บัญชีนี้?\n\nระบบจะส่งรหัสใหม่ไปที่อีเมลของเจ้าของบัญชีให้อัตโนมัติ (ถ้ามีอีเมลบันทึกไว้)')) return;
   try{
-    const r=await api('handleResetRequest',{req_id:id, decision:'reset'});
-    $('#rqMsg').innerHTML=`<div class="note g"><span>🔑</span><div>
-      รีเซ็ตให้ <b>${r.name||r.username}</b> แล้ว · ชื่อผู้ใช้ <b>${r.username}</b> ·
-      รหัสผ่านใหม่ <b style="font-size:18.3px;letter-spacing:1px">${r.pass_code}</b>
-      <div class="hint" style="margin-top:4px">แจ้งกลับไปที่ ${r.contact||'ช่องทางที่ผู้ขอให้ไว้'} — ระบบจะไม่แสดงรหัสนี้อีก</div></div></div>`;
+    const r=await api('handleResetRequest',{req_id:id, decision:'reset', site_url:siteUrl()});
+    $('#rqMsg').innerHTML=`<div class="note ${r.mailed?'g':'w'}"><span>🔑</span><div>
+      รีเซ็ตให้ <b>${qq(r.name||r.username)}</b> แล้ว · ชื่อผู้ใช้ <b>${qq(r.username)}</b> ·
+      รหัสผ่านใหม่ <b style="font-size:18.3px;letter-spacing:1px">${qq(r.pass_code)}</b>
+      <div class="hint" style="margin-top:4px">${r.mailed
+        ? '📧 ส่งรหัสใหม่ไปที่ <b>'+qq(r.email||'')+'</b> แล้ว'
+        : 'แจ้งกลับไปที่ '+qq(r.contact||'ช่องทางที่ผู้ขอให้ไว้')+' — ระบบจะไม่แสดงรหัสนี้อีก'}</div></div></div>`;
     loadResetRequests(); searchAccounts();
   }catch(e){ alert(e.message); }
 }
@@ -10936,15 +10938,19 @@ async function exportAccounts(){
   }catch(e){ alert(e.message); }
 }
 async function resetPass(id,name){
-  if(!confirm('ออกรหัสผ่านใหม่ให้ '+name+' ?\n\nรหัสเดิมจะใช้ไม่ได้ทันที')) return;
+  if(!confirm('ออกรหัสผ่านใหม่ให้ '+name+' ?\n\n'+
+              '• รหัสเดิมจะใช้ไม่ได้ทันที\n'+
+              '• ระบบจะส่งรหัสใหม่ไปที่อีเมลของเจ้าของบัญชีให้อัตโนมัติ (ถ้ามีอีเมลบันทึกไว้)')) return;
   try{
-    const r=await api('resetPassword',{user_id:id});
-    $('#acMsg').innerHTML=`<div class="note g"><span>🔑</span><div>
-      รีเซ็ตรหัสผ่านของ <b>${r.name||r.username}</b> แล้ว ·
-      ชื่อผู้ใช้ <b>${r.username}</b> · รหัสผ่านใหม่ <b style="font-size:18.3px;letter-spacing:1px">${r.pass_code}</b>
-      <div class="hint" style="margin-top:4px">คัดลอกส่งให้เจ้าตัวทันที — ระบบจะไม่แสดงรหัสนี้อีก</div></div></div>`;
+    const r=await api('resetPassword',{user_id:id, site_url:siteUrl()});
+    $('#acMsg').innerHTML=`<div class="note ${r.mailed?'g':'w'}"><span>🔑</span><div>
+      รีเซ็ตรหัสผ่านของ <b>${qq(r.name||r.username)}</b> แล้ว ·
+      ชื่อผู้ใช้ <b>${qq(r.username)}</b> · รหัสผ่านใหม่ <b style="font-size:18.3px;letter-spacing:1px">${qq(r.pass_code)}</b>
+      <div class="hint" style="margin-top:4px">${r.mailed
+        ? '📧 ส่งรหัสใหม่ไปที่ <b>'+qq(r.email||'')+'</b> เรียบร้อยแล้ว'
+        : '⚠️ ยังไม่ได้ส่งอีเมล — '+qq(r.mail_error||'')+'<br>กรุณาคัดลอกรหัสนี้ส่งให้เจ้าตัวเอง ระบบจะไม่แสดงรหัสนี้อีก'}</div></div></div>`;
     searchAccounts();
-  }catch(e){ $('#acMsg').innerHTML=`<div class="note w"><span>⚠️</span><div>${e.message}</div></div>`; }
+  }catch(e){ $('#acMsg').innerHTML=`<div class="note w"><span>⚠️</span><div>${qq(e.message)}</div></div>`; }
 }
 
 /* ============================ ชุดตัวเลือกมาตรฐาน (Dropdown) ============================
