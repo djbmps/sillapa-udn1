@@ -2139,6 +2139,8 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
           <div class="hint" id="rqNote" style="margin-bottom:10px"></div>
           <div id="rqMsg" style="margin-bottom:10px"></div>
           <div style="overflow:auto"><table id="rqTbl"></table></div>
+          <!-- คำขอที่ดำเนินการแล้วเก็บไว้เป็นประวัติ ไม่ปนกับคำขอที่ยังค้างอยู่ -->
+          <div id="rqDone" style="margin-top:12px"></div>
         </div></div>
 
       <div class="card" id="adForm" style="display:none;margin-top:14px">
@@ -6190,7 +6192,11 @@ function subCertHTML(r){
 const TH_MON_S=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
 function tsTh(v){
   if(!v && v!==0) return '-';
-  const m=String(v).match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
+  const s=String(v);
+  /* ค่าที่ลงท้ายด้วย Z หรือมีเขตเวลาติดมา (เช่น 2026-12-08T19:59:10.000Z ที่ชีตส่งกลับมา)
+     ต้องแปลงเป็นเวลาไทยก่อน ไม่ใช่อ่านตัวเลขตรง ๆ ไม่งั้นจะเพี้ยนไป 7 ชั่วโมง */
+  const utc=/\d{2}:\d{2}.*(Z|[+-]\d{2}:?\d{2})$/.test(s);
+  const m=utc? null : s.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
   if(m){ let y=Number(m[1]); if(y<2400) y+=543;
     return Number(m[3])+' '+TH_MON_S[Number(m[2])-1]+' '+y+' '+m[4]+':'+m[5]+' น.'; }
   /* ค่าที่ชีตส่งกลับมาเป็นวัตถุวันที่ เบราว์เซอร์จะแปลงเป็นข้อความอังกฤษ — แปลงเป็นไทย */
@@ -10849,17 +10855,31 @@ async function loadResetRequests(){
     $('#rqBadge').innerHTML = pending
       ? `<span class="pill w">รอดำเนินการ ${pending} คำขอ</span>` : '<span class="pill ok">ไม่มีคำขอค้าง</span>';
     const pill={'รอดำเนินการ':'w','รีเซ็ตแล้ว':'ok','ปฏิเสธ':'b'};
-    tbl($('#rqTbl'),['วันที่','บัญชี','ผู้ขอ / สังกัด','ติดต่อกลับ','หมายเหตุ','สถานะ','จัดการ'],
-      items.map(x=>`<tr><td class="hint">${tsTh(x.created_at)}</td>
-        <td><code>${x.username}</code></td><td>${x.name||''}<div class="hint">${x.where||''}</div></td>
-        <td>${x.contact||''}</td><td>${x.reason||''}</td>
-        <td><span class="pill ${pill[x.status]||''}">${x.status}</span>
-          ${x.handled_by? `<div class="hint">${x.handled_by} ${x.handled_at||''}</div>`:''}</td>
-        <td>${x.status==='รอดำเนินการ'
-          ? `<button class="btn sm" onclick="doResetReq('${x.req_id}','reset')">รีเซ็ตให้</button>
-             <button class="btn g sm" onclick="doResetReq('${x.req_id}','reject')">ปฏิเสธ</button>`
-          : '<span class="hint">-</span>'}</td></tr>`).join(''));
-  }catch(e){ $('#rqTbl').innerHTML=''; $('#rqBadge').innerHTML=''; }
+    /* แยกคำขอที่ยังค้าง ออกจากคำขอที่ดำเนินการไปแล้ว
+       ตารางหลักเหลือเฉพาะงานที่ต้องทำ กดเสร็จแล้วแถวหายไปอยู่ในประวัติทันที */
+    const wait=items.filter(x=>String(x.status)==='รอดำเนินการ');
+    const hist=items.filter(x=>String(x.status)!=='รอดำเนินการ');
+    tbl($('#rqTbl'),['วันที่','บัญชี','ผู้ขอ / สังกัด','ติดต่อกลับ','หมายเหตุ','จัดการ'],
+      wait.map(x=>`<tr><td class="hint">${tsTh(x.created_at)}</td>
+        <td><code>${qq(x.username)}</code></td><td>${qq(x.name||'')}<div class="hint">${qq(x.where||'')}</div></td>
+        <td>${qq(x.contact||'')}</td><td>${qq(x.reason||'')}</td>
+        <td style="white-space:nowrap">
+          <button class="btn sm" onclick="doResetReq('${qq(x.req_id)}','reset')">🔑 รีเซ็ต &amp; ส่งอีเมล</button>
+          <button class="btn g sm" onclick="doResetReq('${qq(x.req_id)}','reject')">ปฏิเสธ</button></td></tr>`).join('')
+      || `<tr><td colspan="6" style="padding:22px;text-align:center;color:var(--ink-3)">
+            ✅ ไม่มีคำขอค้าง — คำขอที่ดำเนินการแล้วดูได้ที่ “ประวัติ” ด้านล่าง</td></tr>`);
+    /* ประวัติ — พับเก็บไว้ ไม่ให้บังงานที่ต้องทำ */
+    const hb=$('#rqDone');
+    if(hb) hb.innerHTML = hist.length
+      ? `<details><summary class="hint" style="cursor:pointer">ประวัติการดำเนินการ ${hist.length} คำขอ — กดเพื่อดู</summary>
+           <div style="overflow:auto;margin-top:8px"><table id="rqHistTbl"></table></div></details>`
+      : '';
+    if(hist.length) tbl($('#rqHistTbl'),['วันที่ขอ','บัญชี','ผู้ขอ / สังกัด','ผล','ผู้ดำเนินการ'],
+      hist.map(x=>`<tr><td class="hint">${tsTh(x.created_at)}</td>
+        <td><code>${qq(x.username)}</code></td><td>${qq(x.name||'')}<div class="hint">${qq(x.where||'')}</div></td>
+        <td><span class="pill ${pill[x.status]||''}">${qq(x.status)}</span></td>
+        <td class="hint">${qq(x.handled_by||'-')}${x.handled_at? '<br>'+tsTh(x.handled_at):''}</td></tr>`).join(''));
+  }catch(e){ $('#rqTbl').innerHTML=''; $('#rqBadge').innerHTML=''; const h=$('#rqDone'); if(h) h.innerHTML=''; }
 }
 async function doResetReq(id, decision){
   if(decision==='reject'){
