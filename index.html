@@ -2324,6 +2324,13 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
                 <div class="fld"><label>ตำแหน่งผู้ลงนาม</label><input id="t_sp" oninput="certPreview()"></div>
               </div>
               <div class="row"><button class="btn" onclick="saveTpl()">บันทึกเทมเพลตนี้</button>
+                <button class="btn g" onclick="applyCertStyleAll()"
+                        title="คัดลอกพื้นหลัง ผู้ลงนาม และตำแหน่งบรรทัด ไปยังเกียรติบัตรทั้ง 4 ประเภท">
+                  🖼️ ใช้พื้นหลังนี้กับทุกประเภท</button></div>
+              <div class="hint" style="margin:-4px 0 10px">อัปโหลดพื้นหลังและตั้งผู้ลงนามที่แท็บเดียว
+                แล้วกด <b>“ใช้พื้นหลังนี้กับทุกประเภท”</b> ระบบจะคัดลอกให้ครบทั้งนักเรียน ครูผู้ฝึกสอน
+                คณะกรรมการตัดสิน และคณะกรรมการดำเนินงาน · ข้อความ<b>บรรทัดรายละเอียด</b>ของแต่ละประเภทยังคงเดิม</div>
+              <div class="row">
                 <span class="hint">ตัวแปรที่ใช้ได้:
                   {ชื่อผู้รับ} {โรงเรียน} {รายการแข่งขัน} {ระดับชั้น} {ผล} {คะแนน} {อันดับ}
                   {หน่วยงาน} {หน้าที่} {วันที่} {เลขที่}
@@ -4669,8 +4676,14 @@ function dstr(v){
 function newsList(rows, limit){
   if(!rows||!rows.length) return '';
   const isPin=n=>String(n.pin||'').toUpperCase()==='Y';
-  /* ข่าวปักหมุดขึ้นก่อนเสมอ แล้วเรียงตามลำดับเดิม */
-  const ord=rows.filter(isPin).concat(rows.filter(n=>!isPin(n)));
+  /* ลำดับการแสดงข่าว
+     · หน้าเว็บของกลุ่มโรงเรียน — ข่าวของกลุ่มเองขึ้นก่อนข่าวของเขตเสมอ
+       (เดิมข่าวปักหมุดของเขตมี 4 เรื่อง ดันข่าวที่กลุ่มเพิ่งโพสต์ตกจากหน้าแรกซึ่งแสดงแค่ 4 เรื่อง
+        กลุ่มจึงรู้สึกว่า "บันทึกแล้วข่าวไม่ขึ้น")
+     · ภายในกลุ่มเดียวกัน ข่าวปักหมุดขึ้นก่อน แล้วเรียงตามวันที่ล่าสุด (เรียงมาจากเซิร์ฟเวอร์แล้ว) */
+  const mine=n=>SCOPE!=='ALL' && String(n.scope||'ALL')===String(SCOPE);
+  const rank=n=>(mine(n)?0:2)+(isPin(n)?0:1);
+  const ord=rows.slice().sort((a,b)=>rank(a)-rank(b));
   const show = limit? ord.slice(0,limit) : ord;
   return `<div class="newsrows">`
     + show.map(n=>newsRow(n, rows.indexOf(n))).join('') + `</div>`;
@@ -7368,7 +7381,11 @@ function searchCert(){
  *  เดิมคืนค่าว่าง ทำให้เกียรติบัตรออกมาเหลือแต่ชื่อ ไม่มีรายการแข่งขัน ผลการแข่งขัน
  *  โรงเรียน หรือวันที่เลย (เจอกับเกียรติบัตรนักเรียนที่ยังไม่ได้ตั้งค่า) */
 function certTplOf(type){
-  const saved=((CERTCFG&&CERTCFG.templates)||[]).find(t=>t.recipient_type===type);
+  const list=((CERTCFG&&CERTCFG.templates)||[]).filter(t=>t.recipient_type===type);
+  const want=(SCOPE==='ALL')? 'ALL' : SCOPE;
+  /* ระดับนี้ออกแบบเองแล้วใช้ของตนเอง ถ้ายังไม่ได้ออกแบบจึงใช้ของเขต */
+  const saved=list.find(t=>String(t.scope||'ALL')===want)
+           || list.find(t=>String(t.scope||'ALL')==='ALL');
   const base=SEED_TPL.find(t=>t.recipient_type===type)||{};
   if(saved) return saved;
   return Object.assign({}, base, {bg_url:'', sign_name:'', sign_position:''});
@@ -7855,6 +7872,26 @@ function certPreview(){
   $('#tplPrev').innerHTML=`<div style="transform:scale(${scale});transform-origin:top left;width:1122px">
     ${certHTML(SAMPLE[CURTPL],t,cfg)}</div>`;
   $('#tplPrev').style.height=Math.round(794*scale+8)+'px';
+}
+/** ใช้พื้นหลัง/ผู้ลงนาม/ตำแหน่งบรรทัดของแท็บนี้ กับเกียรติบัตรทุกประเภทในครั้งเดียว
+ *  ตั้งค่าแค่รอบเดียวแทนที่จะอัปโหลดพื้นหลังซ้ำทีละประเภท */
+async function applyCertStyleAll(){
+  if(!ME) return alert('กรุณาเข้าสู่ระบบก่อน');
+  const t=tplFromForm();
+  if(!String(t.bg_url||'').trim() &&
+     !confirm('ยังไม่ได้ใส่ภาพพื้นหลัง — จะล้างพื้นหลังของทุกประเภทให้เป็นว่างเปล่าใช่หรือไม่?')) return;
+  if(!confirm('ใช้ค่าต่อไปนี้กับเกียรติบัตรทั้ง 4 ประเภท (นักเรียน · ครูผู้ฝึกสอน · คณะกรรมการตัดสิน · คณะกรรมการดำเนินงาน)\n\n'+
+    '• ภาพพื้นหลัง\n• ชื่อและตำแหน่งผู้ลงนาม\n• ตำแหน่งบรรทัดชื่อ/รายละเอียด/หน่วยงาน\n'+
+    '• ข้อความนำ และบรรทัดวันที่\n\n'+
+    'ข้อความ “บรรทัดรายละเอียด” และ “บรรทัดหน่วยงาน” ของแต่ละประเภทจะไม่ถูกแก้\n'+
+    'ประเภทใดที่ยังไม่เคยตั้งค่า ระบบจะสร้างให้พร้อมข้อความมาตรฐาน')) return;
+  try{
+    const r=await api('applyCertStyleAll',{template:t, scope:SCOPE});
+    CERTCFG=await api('certConfig',{scope:SCOPE});
+    loadTpl();
+    alert('ใช้พื้นหลังและผู้ลงนามกับเกียรติบัตรครบ '+(r.applied||[]).length+' ประเภทแล้ว'+
+      ((r.created&&r.created.length)? '\n(สร้างเทมเพลตใหม่ให้ '+r.created.length+' ประเภทที่ยังไม่เคยตั้งค่า)':''));
+  }catch(e){ alert(e.message); }
 }
 async function saveTpl(){
   try{ await api('saveCertTemplate',{template:tplFromForm()});
@@ -8384,7 +8421,7 @@ function renderHome(){
     drawGallery(rows);
     const all=$('#homeNewsAll'); if(all) all.style.display = rows.length>5? '' : 'none';
     $('#homeNews').innerHTML = rows.length
-      ? newsList(rows, 4)
+      ? newsList(rows, 6)
       : `<div class="note i"><span>📭</span><div>ยังไม่มีข่าวประชาสัมพันธ์ — ข่าวที่เพิ่มจะขึ้นตรงนี้เป็นอันดับแรกของหน้าแรก
          <div style="margin-top:9px"><button class="btn sm" onclick="go('newsmgr')">📣 ไปเพิ่มข่าว</button></div></div></div>`;
   }).catch(()=>{ const w=$('#homeNewsWrap'); if(w) w.style.display='none'; });
