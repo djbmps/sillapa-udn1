@@ -2550,11 +2550,45 @@ function showOfflineBar(){
   document.body.style.paddingTop='44px';
 }
 
-async function apiRaw(action, params={}){
+/* คำสั่งที่เปลี่ยนแปลงข้อมูล — ตรงกับ WRITE_ACTION_ ฝั่งเซิร์ฟเวอร์
+   คำสั่งกลุ่มนี้ "ห้ามยิงซ้ำเอง" เพราะคำขอรอบแรกอาจถึงเซิร์ฟเวอร์และบันทึกไปแล้ว
+   แค่คำตอบเดินทางกลับมาไม่ถึง — ยิงซ้ำจะได้ข้อมูลซ้ำ */
+const WRITE_RE_ = /^(save|delete|rename|duplicate|promote|withdraw|publish|compute|reset|restore|apply|review|import|decide|confirm|unlock|handle|notify|quick|cancel)/;
+const sleep_ = ms => new Promise(r=>setTimeout(r, ms));
+/** เรียก API — คำสั่งอ่านข้อมูลจะลองใหม่ให้เองเมื่อเครือข่ายสะดุด
+ *  (ตอนอบรมพร้อมกันหลายสิบเครื่อง Google มักตอบช้าหรือตัดการเชื่อมต่อเป็นครั้งคราว
+ *   เดิมจะเด้ง "Failed to fetch" ทันที ซึ่งผู้ใช้อ่านไม่รู้เรื่องและตกใจ) */
+async function apiRaw(action, params={}, _try){
+  _try = _try || 0;
+  const isWrite = WRITE_RE_.test(action);
   const body = Object.assign({action, token:TOKEN}, params);
-  const res = await fetch(API, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
-                               body: JSON.stringify(body)});
-  const j = await res.json();
+  let res;
+  try{
+    res = await fetch(API, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
+                            body: JSON.stringify(body)});
+  }catch(e){
+    /* เครือข่ายล้มกลางทาง — ยังไม่รู้ว่าเซิร์ฟเวอร์ได้รับหรือไม่ */
+    if(!isWrite && _try<2){ await sleep_(1200*(_try+1)); return apiRaw(action, params, _try+1); }
+    throw new Error(isWrite
+      ? 'เครือข่ายขัดข้องชั่วคราว ระบบยังไม่ได้รับคำตอบจากเซิร์ฟเวอร์\n'+
+        'กรุณารอสักครู่ แล้ว "กดรีเฟรชหน้ารายการเพื่อดูก่อน" ว่าข้อมูลเข้าไปแล้วหรือยัง '+
+        'ถ้ายังไม่เข้าค่อยกดบันทึกใหม่อีกครั้ง (กันข้อมูลซ้ำ)'
+      : 'เครือข่ายขัดข้องชั่วคราว เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ (ลองใหม่ให้แล้ว 3 ครั้ง)\n'+
+        'กรุณาตรวจสอบสัญญาณอินเทอร์เน็ต แล้วกดรีเฟรชหน้าอีกครั้ง');
+  }
+  /* เซิร์ฟเวอร์ตอบกลับมาแต่ไม่ใช่สถานะปกติ — คนใช้พร้อมกันเยอะมักเจอ 429/500 */
+  if(!res.ok){
+    if(!isWrite && _try<2){ await sleep_(1500*(_try+1)); return apiRaw(action, params, _try+1); }
+    throw new Error('เซิร์ฟเวอร์ตอบกลับผิดปกติ (รหัส '+res.status+') '+
+      'ขณะนี้อาจมีผู้ใช้งานพร้อมกันจำนวนมาก กรุณารอสักครู่แล้วลองใหม่อีกครั้ง');
+  }
+  let j;
+  try{ j = await res.json(); }
+  catch(e){
+    if(!isWrite && _try<2){ await sleep_(1500*(_try+1)); return apiRaw(action, params, _try+1); }
+    throw new Error('เซิร์ฟเวอร์ส่งข้อมูลกลับมาไม่สมบูรณ์ '+
+      'ขณะนี้อาจมีผู้ใช้งานพร้อมกันจำนวนมาก กรุณารอสักครู่แล้วลองใหม่อีกครั้ง');
+  }
   if(!j.ok) throw new Error(j.error||'เกิดข้อผิดพลาด');
   return j;
 }
