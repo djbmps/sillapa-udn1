@@ -1701,10 +1701,8 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
                           border:1px solid var(--line);border-radius:11px;padding:11px 13px">
               <input type="checkbox" id="st_reg_limit" onchange="regWinToggle()" style="width:18px;height:18px;margin-top:2px">
               <span><b>กำหนดช่วงเวลารับสมัครของกลุ่ม</b>
-                <div class="hint" style="margin-top:3px">ไม่ติ๊ก = เปิดให้สมัครตลอดเวลา (ค่าเดิมของระบบ)
-                  · ติ๊กแล้วโรงเรียนจะสมัครและแก้ไขใบสมัครได้เฉพาะในช่วงที่กำหนด
-                  นอกช่วงนี้ระบบจะไม่ให้บันทึก และขึ้นข้อความแจ้งเหตุผลให้ครูทราบ
-                  <br><b>ผู้ดูแลกลุ่มและเขตยังแก้ไขให้โรงเรียนได้ตลอด</b> แม้อยู่นอกช่วงเวลา</div></span></label>
+                <div class="hint" style="margin-top:3px">ไม่ติ๊ก = เปิดให้สมัครตลอด · ติ๊กแล้วโรงเรียนสมัครได้เฉพาะในช่วงที่กำหนด
+                  (ผู้ดูแลกลุ่มและเขตยังแก้ไขให้ได้ตลอด)</div></span></label>
             <div id="regWinBox" style="display:none;margin-top:10px">
               <label style="display:flex;gap:9px;align-items:center;cursor:pointer;margin-bottom:9px">
                 <input type="checkbox" id="st_reg_open" style="width:18px;height:18px">
@@ -2123,9 +2121,6 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
           <button class="btn sm" id="gaMailAll" onclick="mailGroupAdminAll()">📧 ส่งรหัสผ่านที่ยังไม่ได้ส่ง</button>
           <button class="btn g sm" onclick="loadGroupAdminApply()">รีเฟรช</button></div>
         <div class="cb">
-          <div class="hint" style="margin-bottom:10px">รายชื่อที่กลุ่มโรงเรียนส่งมาจากแบบฟอร์ม
-            <b>admin-apply.html</b> (กลุ่มละ 2 คน) · กด “สร้างบัญชี” แล้วระบบจะตั้งชื่อผู้ใช้และรหัสผ่านให้
-            และ<b>ส่งอีเมลแจ้งไปยังอีเมลที่กรอกไว้ในแบบฟอร์มทันที</b> · ส่งซ้ำได้จากปุ่ม 📧 ในแต่ละแถว</div>
           <div id="gaMsg" style="margin-bottom:10px"></div>
           <div style="overflow:auto"><table id="gaTbl"></table></div>
           <!-- บัญชีที่สร้างแล้ว เก็บพับไว้ ไม่ปนกับคำขอใหม่ที่ต้องดำเนินการ -->
@@ -2360,9 +2355,6 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
                 <button class="btn g" onclick="applyCertStyleAll()"
                         title="คัดลอกพื้นหลัง ผู้ลงนาม และตำแหน่งบรรทัด ไปยังเกียรติบัตรทั้ง 4 ประเภท">
                   🖼️ ใช้พื้นหลังนี้กับทุกประเภท</button></div>
-              <div class="hint" style="margin:-4px 0 10px">อัปโหลดพื้นหลังและตั้งผู้ลงนามที่แท็บเดียว
-                แล้วกด <b>“ใช้พื้นหลังนี้กับทุกประเภท”</b> ระบบจะคัดลอกให้ครบทั้งนักเรียน ครูผู้ฝึกสอน
-                คณะกรรมการตัดสิน และคณะกรรมการดำเนินงาน · ข้อความ<b>บรรทัดรายละเอียด</b>ของแต่ละประเภทยังคงเดิม</div>
               <div class="row">
                 <span class="hint">ตัวแปรที่ใช้ได้:
                   {ชื่อผู้รับ} {โรงเรียน} {รายการแข่งขัน} {ระดับชั้น} {ผล} {คะแนน} {อันดับ}
@@ -5666,15 +5658,10 @@ function drawJudgeOv(){
 function jgDrawNote(){
   const box=$('#jgNote'); if(!box) return;
   const dist=(SCOPE==='ALL'), isDistAdmin=!!(ME&&ME.role==='district_admin');
-  /* ทำเนียบของแต่ละระดับแยกขาดจากกัน — กลุ่มบริหารรายชื่อของกลุ่มเอง ไม่ปนกับของเขต */
-  const how = dist
-    ? 'รายชื่อในทำเนียบมาได้ 2 ทาง — ① ผู้สมัครที่ <b>ผ่านคุณสมบัติ</b> จากเมนู “รับสมัครคณะกรรมการตัดสิน” แล้วกดปุ่ม <b>ส่งผู้ผ่านเข้าทำเนียบกรรมการ</b> · ② เพิ่มเองด้วยปุ่ม <b>+ เพิ่มกรรมการ</b>'
-    : 'ทำเนียบนี้เป็น<b>ของ'+groupName(SCOPE)+'โดยเฉพาะ</b> กลุ่มบริหารรายชื่อเอง ไม่ดึงรายชื่อของเขตมาปน'
-      +' — ขณะนี้ '+JUDGES.length+' คน · เพิ่มได้ด้วยปุ่ม <b>+ เพิ่มกรรมการ</b> หรือ <b>นำเข้ารายชื่อจาก Excel</b>';
-  box.innerHTML='<div class="note i"><span>ℹ️</span><div>'+how+
-    (dist? '<div class="hint" id="jgApplyStat" style="margin-top:6px">กำลังตรวจสถานะระบบรับสมัคร…</div>':'')+
-    '</div></div>';
-  if(!dist) return;        /* สถานะระบบรับสมัครเป็นเรื่องของเขต กลุ่มไม่ต้องเห็น */
+  /* ไม่ต้องมีกล่องอธิบายวิธีใช้ — เหลือเฉพาะ "ตัวเลขสถานะ" ของระบบรับสมัคร ซึ่งเป็นข้อมูลจริง
+     ระดับกลุ่มไม่มีระบบรับสมัคร จึงไม่ต้องแสดงอะไรเลย */
+  if(!dist){ box.innerHTML=''; return; }
+  box.innerHTML='<div class="hint" id="jgApplyStat" style="margin-bottom:10px">กำลังตรวจสถานะระบบรับสมัคร…</div>';
   api('judgeApplyConfig',{}).then(r=>{
     const st=r.stats, w=r.window||{}, el=$('#jgApplyStat'); if(!el) return;
     if(!st){ el.textContent=''; return; }
@@ -5809,11 +5796,7 @@ function openJudgeImport(){
   if(!ME) return alert('กรุณาเข้าสู่ระบบก่อน');
   JG_FILE=[];
   openModal('นำเข้ารายชื่อคณะกรรมการตัดสิน',
-    `<div class="note i" style="margin-bottom:12px"><span>ℹ️</span><div>
-       ใช้เมื่อมีคำสั่งแต่งตั้งอยู่แล้ว หรือยังไม่มีผู้สมัครผ่านระบบรับสมัคร ·
-       รายชื่อจะเข้าทำเนียบของ <b>${qq(SCOPE==='ALL'? districtName() : groupName(SCOPE))}</b>
-       และแถวที่มีรหัสรายการจะถูกมอบหมายเข้ารายการนั้นให้เลย</div></div>
-     <div class="card" style="margin-bottom:12px"><div class="cb">
+    `<div class="card" style="margin-bottom:12px"><div class="cb">
        <b style="display:block;margin-bottom:4px">ขั้นที่ 1 · ดาวน์โหลดเทมเพลต แล้วกรอกชื่อใน Excel</b>
        <div class="hint" style="margin-bottom:9px">เทมเพลตมีรายการแข่งขันครบทุกรายการ พร้อมช่องกรรมการ 5 ที่นั่งต่อรายการ</div>
        <div class="row">
@@ -9628,9 +9611,7 @@ function renderEntries(pre){
   entDrawRegWin();
   const tw=$('#entTblWrap'); if(tw) tw.style.display = isSchool? 'none':'';
   const hint=$('#entPickHint');
-  if(hint) hint.textContent = isSchool
-    ? 'เลือกรายการที่ต้องการ แล้วกด “+ เพิ่มผู้สมัคร” · เมื่อบันทึกแล้วจะขึ้นในตารางด้านล่างทันที'
-    : 'ตารางถัดไปคือผู้สมัครของรายการที่เลือก · ตารางล่างสุดคือรายการที่สมัครแล้วทั้งกลุ่ม';
+  if(hint) hint.textContent='';
   drawMyEntries(false);
   if(isSchool){ window.__ENT=MYENT||[]; return; }
   Promise.resolve(pre || api('listEntries',{group:entryRound(), act_id:act})).then(ent=>{
@@ -10360,11 +10341,7 @@ function openEntryImport(){
   if(!ME) return alert('กรุณาเข้าสู่ระบบก่อน');
   ENT_FILE=[];
   openModal('นำเข้ารายชื่อผู้เข้าแข่งขันจาก Excel',
-    `<div class="note i" style="margin-bottom:12px"><span>ℹ️</span><div>
-       ใช้เมื่อมีรายชื่ออยู่ในไฟล์อยู่แล้ว จะได้ไม่ต้องกรอกทีละรายการ ·
-       แม่แบบมีรายการแข่งขันครบทุกรายการ ${entIsSchool()? 'พร้อมรหัสและชื่อโรงเรียนของท่าน' : 'ต้องกรอกรหัส SMIS ของโรงเรียนเอง'}
-       <div class="hint" style="margin-top:4px">ระบบตรวจกติกาให้ทุกข้อเหมือนสมัครทีละรายการ — จำนวนสมาชิกทีม · สมัครซ้ำ · รายการ ม.ต้นสำหรับโรงเรียนขยายโอกาส</div></div></div>
-     <div class="card" style="margin-bottom:12px"><div class="cb">
+    `<div class="card" style="margin-bottom:12px"><div class="cb">
        <b style="display:block;margin-bottom:4px">ขั้นที่ 1 · ดาวน์โหลดแม่แบบ แล้วกรอกชื่อใน Excel</b>
        <div class="row">
          <button type="button" class="btn g sm" onclick="entryTemplate()">⬇ ดาวน์โหลดแม่แบบใบสมัคร</button>
@@ -10870,9 +10847,7 @@ async function loadResetRequests(){
     const t=$('#rqTitle'); if(t) t.textContent = grp
       ? 'คำขอรีเซ็ตรหัสผ่านจากโรงเรียนในกลุ่ม' : 'คำขอรีเซ็ตรหัสผ่านจากกลุ่มโรงเรียน';
     const w=$('#rqIncWrap'); if(w) w.style.display = grp? 'none':'flex';
-    const nt=$('#rqNote'); if(nt) nt.innerHTML = grp
-      ? 'โรงเรียนในกลุ่มที่ลืมรหัสผ่านจะส่งคำขอมาที่นี่ · กด “รีเซ็ตให้” แล้วแจ้งรหัสใหม่กลับไปตามช่องทางที่ให้ไว้'
-      : 'คำขอจากโรงเรียนจะส่งไปที่ผู้ดูแลกลุ่มของโรงเรียนนั้นโดยตรง — ถ้ากลุ่มช่วยไม่ได้ ให้ติ๊ก “รวมคำขอจากโรงเรียน”';
+    const nt=$('#rqNote'); if(nt) nt.innerHTML='';
     let items=(r.items||[]);
     if(!inc) items=items.filter(x=>String(x.role)!=='school');
     const pending=items.filter(x=>String(x.status)==='รอดำเนินการ').length;
