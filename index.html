@@ -474,7 +474,7 @@ body[data-view="admin"] .utilbar{display:none}
   font-family:'Sarabun',serif;color:#1A1207}
 .cert.noimg{background:linear-gradient(135deg,#FFFDF6,#FDF3E2)}
 .cert.noimg::before{content:'';position:absolute;inset:9mm;border:3px double #C79A45;border-radius:3mm}
-.cert .ln{position:absolute;left:0;right:0;text-align:center;padding:0 22mm}
+.cert .ln{position:absolute;left:0;right:0;text-align:center;padding:0 20mm;line-height:1.35}
 .cert .nm{font-size:31.3px;font-weight:700}
 .cert .dt{font-size:18.3px}
 .cert .sm{font-size:16.3px;opacity:.88}
@@ -7527,6 +7527,32 @@ function qrSvg(text, mm){
     <path d="${d}" fill="#1A1207"/></svg>`;
 }
 
+/** ย่อขนาดอัตโนมัติเมื่อข้อความยาวเกินช่องของบรรทัดนั้น
+ *  ชื่อรายการแข่งขันบางรายการยาวมาก ถ้าไม่ย่อจะตกบรรทัดไปทับบรรทัดถัดไป */
+function certFit(root){
+  const box=root||document;
+  box.querySelectorAll('.cert').forEach(c=>{
+    const H=c.offsetHeight||794;
+    const lines=[...c.querySelectorAll('.ln')];
+    lines.forEach((el,i)=>{
+      el.style.whiteSpace='normal';
+      const top=parseFloat(el.style.top)||0;
+      const nx=lines[i+1];
+      const nextTop=nx? (parseFloat(nx.style.top)||100) : 84;   /* บรรทัดสุดท้ายเว้นที่ให้ลายเซ็น */
+      let avail=(Math.min(nextTop,88)-top)/100*H - 3;
+      if(avail<16) avail=16;
+      const base=parseFloat(getComputedStyle(el).fontSize)||16;
+      let fs=base, guard=0;
+      while(el.scrollHeight>avail && fs>8.5 && guard++<80){ fs-=base*0.03; el.style.fontSize=fs.toFixed(2)+'px'; }
+    });
+  });
+}
+/** เรียกย่อขนาดหลังฟอนต์โหลดเสร็จด้วย เพราะความกว้างตัวอักษรเปลี่ยนเมื่อฟอนต์จริงมาแทนฟอนต์สำรอง */
+function certFitSoon(root){
+  certFit(root);
+  try{ if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>certFit(root)); }catch(e){}
+  setTimeout(()=>certFit(root), 450);
+}
 function certHTML(it,tpl,cfg){
   const bg=tpl&&tpl.bg_url;
   certLoadFonts();
@@ -7788,6 +7814,7 @@ function makeCertMany(list){
       <button class="btn d" onclick="window.print()">🖨️ พิมพ์ / บันทึก PDF</button>
       <button class="btn g" onclick="document.getElementById('certArea').innerHTML=''">ปิด</button></div>`;
   $('#certArea').innerHTML=bar+html+bar;
+  certFitSoon($('#certArea'));
   $('#certArea').scrollIntoView({behavior:'smooth'});
 }
 
@@ -8274,6 +8301,7 @@ function certPreview(){
   $('#tplPrev').innerHTML=`<div style="transform:scale(${scale});transform-origin:top left;width:1122px">
     ${certHTML(SAMPLE[CURTPL],t,cfg)}</div>`;
   $('#tplPrev').style.height=Math.round(794*scale+8)+'px';
+  certFitSoon($('#tplPrev'));
 }
 /** ใช้พื้นหลัง/ผู้ลงนาม/ตำแหน่งบรรทัดของแท็บนี้ กับเกียรติบัตรทุกประเภทในครั้งเดียว
  *  ตั้งค่าแค่รอบเดียวแทนที่จะอัปโหลดพื้นหลังซ้ำทีละประเภท */
