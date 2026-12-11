@@ -477,7 +477,7 @@ body[data-view="admin"] .utilbar{display:none}
 .cert .ln{position:absolute;left:0;right:0;text-align:center;padding:0 22mm}
 .cert .nm{font-size:31.3px;font-weight:700}
 .cert .dt{font-size:18.3px}
-.cert .sm{font-size:16.3px;color:#4A3A22}
+.cert .sm{font-size:16.3px;opacity:.88}
 .cert .seal{position:absolute;left:0;right:0;bottom:13mm;text-align:center;font-size:15.3px}
 .cert .seal .l{border-bottom:1px dotted #6B5A3C;width:70mm;margin:0 auto 4px;height:14mm}
 .certwrap{overflow:auto;padding-bottom:6px}
@@ -1854,14 +1854,20 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
       <div class="hd"><div><h2>ดาวน์โหลดเกียรติบัตร</h2><p id="certSub"></p></div></div>
       <div id="certGate"></div>
       <div id="certBody" style="display:none">
-        <div class="row" style="margin-bottom:12px">
+        <div class="row" style="margin-bottom:8px">
           <select id="cf_type" onchange="searchCert()" style="padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff">
-            <option value="student">นักเรียน</option><option value="coach">ครูผู้ฝึกสอน</option>
+            <option value="team">นักเรียน + ครูผู้ฝึกสอน (ทั้งทีม)</option>
+            <option value="student">เฉพาะนักเรียน</option><option value="coach">เฉพาะครูผู้ฝึกสอน</option>
             <option value="judge">คณะกรรมการตัดสิน</option><option value="staff">คณะกรรมการดำเนินงาน</option>
           </select>
+          <select id="cf_cat" onchange="certFillActs();searchCert()" style="padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff;max-width:260px"></select>
+          <select id="cf_act" onchange="searchCert()" style="flex:1;min-width:240px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff"></select>
+        </div>
+        <div class="row" style="margin-bottom:10px">
           <select id="cf_school" onchange="searchCert()" style="padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff;max-width:300px"></select>
-          <input id="cf_q" placeholder="ค้นชื่อ-สกุล / ชื่อโรงเรียน / รายการแข่งขัน…" oninput="searchCert()"
+          <input id="cf_q" placeholder="🔎 ค้นชื่อ-สกุล / ชื่อโรงเรียน / รายการแข่งขัน…" oninput="searchCert()"
                  style="flex:1;min-width:230px;padding:9px 13px;border:1px solid var(--line);border-radius:10px">
+          <button class="btn g sm" onclick="certClearFilter()">ล้างตัวกรอง</button>
         </div>
         <p class="hint" id="certCount" style="margin:-4px 0 10px"></p>
         <div class="card"><div class="cb" style="padding:0;max-height:62vh;overflow:auto" id="certList"></div></div>
@@ -2422,6 +2428,26 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
                 <div class="fld"><label>ตำแหน่งรายละเอียด (%)</label><input id="t_yd" type="number" oninput="certPreview()"></div>
                 <div class="fld"><label>ตำแหน่งหน่วยงาน (%)</label><input id="t_yo" type="number" oninput="certPreview()"></div>
               </div>
+              <!-- แบบและขนาดตัวอักษรบนเกียรติบัตร — ปรับแล้วเห็นผลในตัวอย่างทันที -->
+              <div class="fld"><label>แบบตัวอักษร</label>
+                <select id="t_font" onchange="certPreview()"></select>
+                <div class="hint">ทุกแบบเป็นฟอนต์ไทยที่ใช้ได้ฟรี ไม่ต้องติดตั้งในเครื่อง</div></div>
+              <div class="grid g2">
+                <div class="fld"><label>ขนาดชื่อผู้รับ (พอยต์)</label>
+                  <input id="t_szn" type="number" min="10" max="72" oninput="certPreview()"></div>
+                <div class="fld"><label>ขนาดบรรทัดรายละเอียด (พอยต์)</label>
+                  <input id="t_szd" type="number" min="8" max="48" oninput="certPreview()"></div>
+              </div>
+              <div class="grid g3">
+                <div class="fld"><label>ขนาดข้อความนำ/หน่วยงาน/วันที่</label>
+                  <input id="t_szs" type="number" min="8" max="40" oninput="certPreview()"></div>
+                <div class="fld"><label>ขนาดผู้ลงนาม</label>
+                  <input id="t_szg" type="number" min="8" max="40" oninput="certPreview()"></div>
+                <div class="fld"><label>สีตัวอักษร</label>
+                  <input id="t_color" type="color" oninput="certPreview()" style="height:40px;padding:3px"></div>
+              </div>
+              <div class="row" style="margin:-4px 0 10px">
+                <button class="btn g sm" onclick="certFontReset()">↺ คืนค่าตัวอักษรมาตรฐาน</button></div>
               <div class="fld"><label>บรรทัดวันที่</label><input id="t_date" oninput="certPreview()"></div>
               <div class="grid g2">
                 <div class="fld"><label>ชื่อผู้ลงนาม</label><input id="t_sn" oninput="certPreview()"></div>
@@ -2429,8 +2455,8 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
               </div>
               <div class="row"><button class="btn" onclick="saveTpl()">บันทึกเทมเพลตนี้</button>
                 <button class="btn g" onclick="applyCertStyleAll()"
-                        title="คัดลอกพื้นหลัง ผู้ลงนาม และตำแหน่งบรรทัด ไปยังเกียรติบัตรทั้ง 4 ประเภท">
-                  🖼️ ใช้พื้นหลังนี้กับทุกประเภท</button></div>
+                        title="คัดลอกพื้นหลัง ผู้ลงนาม ตำแหน่งบรรทัด และรูปแบบตัวอักษร ไปยังเกียรติบัตรทั้ง 4 ประเภท">
+                  🖼️ ใช้พื้นหลังและตัวอักษรนี้กับทุกประเภท</button></div>
               <div class="row">
                 <span class="hint">ตัวแปรที่ใช้ได้:
                   {ชื่อผู้รับ} {โรงเรียน} {รายการแข่งขัน} {ระดับชั้น} {ผล} {คะแนน} {อันดับ}
@@ -7286,6 +7312,47 @@ async function doReset(){
 
 /* ============================ เกียรติบัตร ============================ */
 let CERTCFG=null, CERTITEMS=[], CURTPL='student';
+/* ฟอนต์ไทยที่ใช้ได้ฟรีทั้งหมด (Google Fonts) — โหลดเฉพาะตอนเข้าหน้าเกียรติบัตร ไม่ถ่วงหน้าอื่น */
+const CERT_FONTS=[
+  ['Sarabun','สารบรรณ (มีหัว · มาตรฐานราชการ)'],
+  ['Noto Serif Thai','โนโตเซอริฟไทย (มีเชิง · ทางการ)'],
+  ['Charm','ชาร์ม (ลายมือ · เหมาะกับเกียรติบัตร)'],
+  ['Pridi','ปรีดี (มีหัว · หนักแน่น)'],
+  ['Kanit','คณิต (ไม่มีหัว · ทันสมัย)'],
+  ['Mitr','มิตร (ไม่มีหัว · อ่านง่าย)'],
+  ['Chakra Petch','จักรเพชร (เหลี่ยม · เด่น)'],
+  ['Bai Jamjuree','ใบจามจุรี (ไม่มีหัว · เรียบ)']
+];
+const CERT_FONT_DEF='Sarabun';
+const CERT_SZ_DEF={name:24, detail:14, small:12, sign:12, color:'#1A1207'};
+let CERT_FONTS_ON=false;
+function certLoadFonts(){
+  if(CERT_FONTS_ON) return; CERT_FONTS_ON=true;
+  const fam=CERT_FONTS.map(f=>'family='+f[0].replace(/ /g,'+')+':wght@400;600;700').join('&');
+  const l=document.createElement('link');
+  l.rel='stylesheet'; l.href='https://fonts.googleapis.com/css2?'+fam+'&display=swap';
+  document.head.appendChild(l);
+}
+function certFillFontSel(){
+  const sel=$('#t_font'); if(!sel || sel.options.length) return;
+  sel.innerHTML=CERT_FONTS.map(f=>`<option value="${f[0]}" style="font-family:'${f[0]}',sans-serif">${f[1]}</option>`).join('');
+}
+function certFontReset(){
+  const set=(id,v)=>{ const e=$('#'+id); if(e) e.value=v; };
+  set('t_font',CERT_FONT_DEF); set('t_szn',CERT_SZ_DEF.name); set('t_szd',CERT_SZ_DEF.detail);
+  set('t_szs',CERT_SZ_DEF.small); set('t_szg',CERT_SZ_DEF.sign); set('t_color',CERT_SZ_DEF.color);
+  certPreview();
+}
+/** รูปแบบตัวอักษรของเทมเพลต — เติมค่ามาตรฐานให้เทมเพลตเก่าที่ยังไม่เคยตั้ง */
+function certStyleOf(t){
+  t=t||{};
+  const n=(v,d)=>{ const x=Number(v); return (x>0)? x : d; };
+  return { font: String(t.font_family||'')||CERT_FONT_DEF,
+           name: n(t.size_name, CERT_SZ_DEF.name), detail: n(t.size_detail, CERT_SZ_DEF.detail),
+           small: n(t.size_small, CERT_SZ_DEF.small), sign: n(t.size_sign, CERT_SZ_DEF.sign),
+           color: String(t.text_color||'')||CERT_SZ_DEF.color };
+}
+const PT=v=>(Number(v)*1.3333).toFixed(1)+'px';
 const TYPE_TH={student:'นักเรียน',coach:'ครูผู้ฝึกสอน',judge:'คณะกรรมการตัดสิน',staff:'คณะกรรมการดำเนินงาน'};
 
 function fillCert(txt,it,cfg){
@@ -7462,14 +7529,17 @@ function qrSvg(text, mm){
 
 function certHTML(it,tpl,cfg){
   const bg=tpl&&tpl.bg_url;
-  return `<div class="cert ${bg?'':'noimg'}" ${bg?`style="background-image:url('${imgSrc(bg)}')"`:''}>
-    <div class="ln sm" style="top:30%">${fillCert(tpl.line_intro,it,cfg)}</div>
-    <div class="ln nm" style="top:${tpl.y_name||42}%">${qq(it.name||'')}</div>
-    <div class="ln dt" style="top:${tpl.y_detail||52}%">${fillCert(tpl.line_detail,it,cfg)}</div>
-    <div class="ln sm" style="top:${tpl.y_org||60}%">${fillCert(tpl.line_org,it,cfg)}</div>
-    <div class="ln sm" style="top:70%">${fillCert(tpl.line_date,it,cfg)}</div>
+  certLoadFonts();
+  const st=certStyleOf(tpl);
+  const base=`font-family:'${st.font}','Sarabun',serif;color:${st.color}`;
+  return `<div class="cert ${bg?'':'noimg'}" style="${base}${bg?`;background-image:url('${imgSrc(bg)}')`:''}">
+    <div class="ln sm" style="top:30%;font-size:${PT(st.small)}">${fillCert(tpl.line_intro,it,cfg)}</div>
+    <div class="ln nm" style="top:${tpl.y_name||42}%;font-size:${PT(st.name)}">${qq(it.name||'')}</div>
+    <div class="ln dt" style="top:${tpl.y_detail||52}%;font-size:${PT(st.detail)}">${fillCert(tpl.line_detail,it,cfg)}</div>
+    <div class="ln sm" style="top:${tpl.y_org||60}%;font-size:${PT(st.small)}">${fillCert(tpl.line_org,it,cfg)}</div>
+    <div class="ln sm" style="top:70%;font-size:${PT(st.small)}">${fillCert(tpl.line_date,it,cfg)}</div>
     ${ (tpl.sign_name||tpl.sign_position)
-       ? `<div class="seal"><div class="l"></div>(${qq(tpl.sign_name||'')})<br>${qq(tpl.sign_position||'')}</div>`
+       ? `<div class="seal" style="font-size:${PT(st.sign)}"><div class="l"></div>(${qq(tpl.sign_name||'')})<br>${qq(tpl.sign_position||'')}</div>`
        : '' /* ยังไม่ได้ตั้งชื่อผู้ลงนาม — ไม่ต้องพิมพ์วงเล็บว่าง ( ) ติดไปบนเกียรติบัตร */ }
     <div style="position:absolute;right:16mm;top:13mm;text-align:right;font-size:12.3px;color:#6B5A3C">เลขที่ ${certNo(it,cfg)}</div>
     <!-- คิวอาร์โค้ดตรวจสอบ — มุมล่างขวาของเกียรติบัตร ไม่บังหัวกระดาษและลายเซ็นที่อยู่กึ่งกลาง -->
@@ -7575,6 +7645,7 @@ function renderCert(){
     /* มาจากหน้าคณะกรรมการดำเนินงาน — ตั้งประเภทและชื่อที่จะค้นให้เลย */
     const pre=window.CERT_PRESET; window.CERT_PRESET=null;
     if(pre){ if(pre.type) $('#cf_type').value=pre.type; if(pre.q!==undefined) $('#cf_q').value=pre.q; }
+    certFillCats();
     const sc=$('#cf_school');
     if(!sc.options.length){
       const list=schoolsOf(SCOPE);
@@ -7584,20 +7655,113 @@ function renderCert(){
     searchCert();
   }).catch(e=>{ $('#certGate').innerHTML='<div class="note b"><span>⚠️</span><div>'+e.message+'</div></div>'; });
 }
-function searchCert(){
+/** เติมช่องกลุ่มสาระและรายการแข่งขันของหน้าเกียรติบัตร */
+function certFillCats(){
+  const cs=$('#cf_cat'); if(!cs) return;
+  const A=(actsOf()||[]).filter(a=>String(a.status||'เปิด')!=='ปิด');
+  const n={}; A.forEach(a=>{ const c=a.category||'อื่น ๆ'; n[c]=(n[c]||0)+1; });
+  const keep=cs.value;
+  cs.innerHTML='<option value="">ทุกกลุ่มสาระ</option>'+
+    Object.keys(n).sort((x,y)=>x.localeCompare(y,'th'))
+      .map(c=>`<option value="${qq(c)}">${qq(c)} (${n[c]})</option>`).join('');
+  if(keep) cs.value=keep;
+  certFillActs();
+}
+function certFillActs(){
+  const as=$('#cf_act'); if(!as) return;
+  const cat=String((($('#cf_cat')||{}).value)||'');
+  const A=(actsOf()||[]).filter(a=>String(a.status||'เปิด')!=='ปิด')
+    .filter(a=>!cat || String(a.category||'อื่น ๆ')===cat)
+    .sort((x,y)=>String(x.act_code||x.act_id).localeCompare(String(y.act_code||y.act_id),'th',{numeric:true}));
+  const keep=as.value;
+  as.innerHTML='<option value="">ทุกรายการแข่งขัน ('+A.length+' รายการ)</option>'+
+    A.map(a=>`<option value="${a.act_id}">${qq(a.act_name||a.act_id)} · ${qq(a.level||'')}</option>`).join('');
+  if(keep && [...as.options].some(o=>o.value===keep)) as.value=keep;
+}
+function certClearFilter(){
+  ['cf_cat','cf_act','cf_school','cf_q'].forEach(id=>{ const e=$('#'+id); if(e) e.value=''; });
+  certFillActs(); searchCert();
+}
+/** ค้นหาเกียรติบัตร แล้วจัดกลุ่มตามรายการแข่งขัน → โรงเรียน
+ *  ทีมเดียวกันขึ้นชื่อนักเรียนและครูผู้ฝึกสอนไว้ด้วยกัน ออกทั้งทีมได้ในคลิกเดียว */
+async function searchCert(){
   const t=$('#cf_type').value;
-  $('#cf_school').style.display = (t==='student'||t==='coach')?'':'none';
-  api('listCertificates',{scope:SCOPE, type:t, q:$('#cf_q').value.trim(),
-      school_smis:(t==='student'||t==='coach')?$('#cf_school').value:''}).then(r=>{
-    CERTITEMS=r.items; CERTCFG=Object.assign(CERTCFG||{},{templates:r.templates,event_date:r.event_date,number_format:r.number_format});
-    $('#certCount').textContent='พบ '+r.total+' ฉบับ'+(r.total>r.items.length?' (แสดง '+r.items.length+' รายการแรก)':'');
-    $('#certList').innerHTML = r.items.length? r.items.map((x,i)=>`<div class="certrow">
-        <div style="flex:1"><b>${qq(x.name)}</b>
-          <div class="hint">${x.act_name? qq(x.act_name)+' · '+qq(x.level||'') : qq(x.duty||'')}${x.school? ' · '+cleanTxt(x.school):''}
-            ${x.medal? ' · <span class="pill ok">'+qq(x.medal)+'</span>':''}</div></div>
-        <button class="btn g sm" onclick="makeCert(${i})">ออกเกียรติบัตร</button></div>`).join('')
+  const perSchool=(t==='team'||t==='student'||t==='coach');
+  $('#cf_school').style.display = perSchool?'':'none';
+  const withAct=(t!=='staff');
+  $('#cf_cat').style.display = withAct?'':'none';
+  $('#cf_act').style.display = withAct?'':'none';
+
+  const actId=String((($('#cf_act')||{}).value)||'');
+  const act=(actsOf()||[]).find(a=>String(a.act_id)===actId);
+  const q=$('#cf_q').value.trim();
+  /* เลือกรายการแข่งขันไว้ — ส่งชื่อรายการไปกรองที่เซิร์ฟเวอร์ก่อน กันรายชื่อล้นเพดาน 500 ฉบับ */
+  const sq = q || (act? String(act.act_name||'') : '');
+  const base={scope:SCOPE, q:sq, school_smis: perSchool? $('#cf_school').value : ''};
+
+  $('#certList').innerHTML='<div style="padding:22px;text-align:center;color:var(--ink-3)">กำลังค้นหา…</div>';
+  try{
+    let items=[], total=0;
+    if(t==='team'){
+      const [a,b]=await Promise.all([
+        api('listCertificates',Object.assign({type:'student'},base)),
+        api('listCertificates',Object.assign({type:'coach'},base))]);
+      items=(a.items||[]).concat(b.items||[]); total=(a.total||0)+(b.total||0);
+      CERTCFG=Object.assign(CERTCFG||{},{templates:a.templates,event_date:a.event_date,number_format:a.number_format});
+    }else{
+      const r=await api('listCertificates',Object.assign({type:t},base));
+      items=r.items||[]; total=r.total||0;
+      CERTCFG=Object.assign(CERTCFG||{},{templates:r.templates,event_date:r.event_date,number_format:r.number_format});
+    }
+    if(actId) items=items.filter(x=>String(x.act_id)===actId);
+    CERTITEMS=items;
+    $('#certCount').textContent='พบ '+items.length+' ฉบับ'
+      +((!actId && total>items.length)? ' (จากทั้งหมด '+total+' — เลือกรายการแข่งขันหรือโรงเรียนเพื่อดูให้ครบ)' : '');
+    $('#certList').innerHTML = items.length? certGroupHTML(items,t)
       : '<div style="padding:26px;text-align:center;color:var(--ink-3)">ไม่พบรายชื่อตามที่ค้นหา</div>';
-  }).catch(e=>{ $('#certList').innerHTML='<div style="padding:20px">'+e.message+'</div>'; });
+  }catch(e){ $('#certList').innerHTML='<div style="padding:20px">'+qq(e.message||String(e))+'</div>'; }
+}
+const CERT_ROLE={student:'นักเรียน', coach:'ครูผู้ฝึกสอน', judge:'กรรมการตัดสิน', staff:'กรรมการดำเนินงาน'};
+function certGroupHTML(items,t){
+  /* คณะกรรมการดำเนินงานไม่มีรายการแข่งขัน จัดกลุ่มตามคณะที่สังกัดแทน */
+  const keyOf = x => (t==='staff')
+      ? (x.duty||'คณะกรรมการดำเนินงาน')
+      : ((x.act_name||'ไม่ระบุรายการ')+(x.level? ' · '+x.level : ''));
+  const subOf = x => (t==='staff'||t==='judge') ? (x.org? cleanName(x.org) : '—')
+                                                : (x.school? cleanName(x.school) : '—');
+  const G={}, ord=[];
+  items.forEach((x,i)=>{ const k=keyOf(x);
+    if(!G[k]){ G[k]={}; ord.push(k); }
+    const sn=subOf(x); (G[k][sn]=G[k][sn]||[]).push(i); });
+  ord.sort((a,b)=>a.localeCompare(b,'th'));
+
+  return ord.map((k,gi)=>{
+    const subs=Object.keys(G[k]).sort((a,b)=>a.localeCompare(b,'th'));
+    const all=subs.reduce((n,sn)=>n.concat(G[k][sn]),[]);
+    return `<details class="catbox" ${ord.length<=6?'open':''} style="border-top:1px solid var(--line-2)">
+      <summary class="catsum"><span class="ic">${gi+1}</span>
+        <span style="min-width:0;flex:1"><b>${qq(k)}</b></span>
+        <span class="hint">${all.length} ฉบับ · ${subs.length} ${(t==='staff'||t==='judge')?'หน่วยงาน':'โรงเรียน'}</span>
+        <button class="btn g sm" onclick="event.preventDefault();event.stopPropagation();makeCertMany([${all.join(',')}])">🎖️ ออกทั้งรายการ</button>
+      </summary>
+      <div style="padding:2px 0 8px">
+        ${subs.map(sn=>{
+          const idx=G[k][sn];
+          const med=(CERTITEMS[idx[0]]||{}).medal||'';
+          return `<div style="padding:8px 14px 2px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--line-2)">
+              <b style="flex:1;min-width:150px">${qq(sn)}</b>
+              ${med? '<span class="pill ok">'+qq(med)+'</span>':''}
+              <span class="hint">${idx.length} คน</span>
+              <button class="btn sm" onclick="makeCertMany([${idx.join(',')}])">🎖️ ออกทั้งทีม (${idx.length})</button></div>
+            ${idx.map(i=>{ const x=CERTITEMS[i];
+              return `<div class="certrow" style="padding-left:22px">
+                <div style="flex:1"><b>${qq(x.name)}</b>
+                  <div class="hint">${qq(CERT_ROLE[x.type]||'')}${x.duty? ' · '+qq(x.duty):''}</div></div>
+                <button class="btn g sm" onclick="makeCert(${i})">ออกเกียรติบัตร</button></div>`;
+            }).join('')}`;
+        }).join('')}
+      </div></details>`;
+  }).join('');
 }
 /** เทมเพลตที่ใช้พิมพ์จริงของผู้รับประเภทนี้
  *  ถ้ายังไม่เคยบันทึกเทมเพลตของประเภทนั้นไว้ ให้ใช้ข้อความมาตรฐานแทน
@@ -7613,13 +7777,17 @@ function certTplOf(type){
   if(saved) return saved;
   return Object.assign({}, base, {bg_url:'', sign_name:'', sign_position:''});
 }
-function makeCert(i){
-  const it=CERTITEMS[i]; if(!it) return;
-  const tpl=certTplOf(it.type);
-  $('#certArea').innerHTML=certHTML(it,tpl,CERTCFG)+
-    `<div class="row noprint" style="justify-content:center;margin-top:10px">
+function makeCert(i){ makeCertMany([i]); }
+/** ออกเกียรติบัตรหลายฉบับพร้อมกัน — เรียงต่อกัน พิมพ์ทีเดียวได้ทั้งชุด (หน้าละฉบับ) */
+function makeCertMany(list){
+  const idx=(list||[]).filter(i=>CERTITEMS[i]);
+  if(!idx.length) return;
+  const html=idx.map(i=>{ const it=CERTITEMS[i]; return certHTML(it, certTplOf(it.type), CERTCFG); }).join('');
+  const bar=`<div class="row noprint" style="justify-content:center;margin:6px 0 10px">
+      <b>เกียรติบัตร ${idx.length} ฉบับ</b><span class="hint">· พิมพ์ครั้งเดียวได้ทั้งชุด หน้าละฉบับ</span>
       <button class="btn d" onclick="window.print()">🖨️ พิมพ์ / บันทึก PDF</button>
       <button class="btn g" onclick="document.getElementById('certArea').innerHTML=''">ปิด</button></div>`;
+  $('#certArea').innerHTML=bar+html+bar;
   $('#certArea').scrollIntoView({behavior:'smooth'});
 }
 
@@ -8064,6 +8232,10 @@ function loadTpl(){
   $('#t_bg').value=t.bg_url||''; $('#t_intro').value=t.line_intro||'';
   $('#t_detail').value=t.line_detail||''; $('#t_org').value=t.line_org||'';
   $('#t_yn').value=t.y_name||42; $('#t_yd').value=t.y_detail||52; $('#t_yo').value=t.y_org||60;
+  certLoadFonts(); certFillFontSel();
+  {const st=certStyleOf(t);
+   $('#t_font').value=st.font; $('#t_szn').value=st.name; $('#t_szd').value=st.detail;
+   $('#t_szs').value=st.small; $('#t_szg').value=st.sign; $('#t_color').value=st.color;}
   $('#t_date').value=t.line_date||''; $('#t_sn').value=t.sign_name||''; $('#t_sp').value=t.sign_position||'';
   bindUploader('certDrop','t_bg','certThumb','certBar',2200,certPreview);
   if(t.bg_url) showThumb('certThumb',t.bg_url,null,DEMO()); else $('#certThumb').style.display='none';
@@ -8076,6 +8248,13 @@ function tplFromForm(){
   t.y_name=Number($('#t_yn').value)||42; t.y_detail=Number($('#t_yd').value)||52;
   t.y_org=Number($('#t_yo').value)||60; t.line_date=$('#t_date').value;
   t.sign_name=$('#t_sn').value; t.sign_position=$('#t_sp').value;
+  /* รูปแบบตัวอักษร */
+  t.font_family=($('#t_font')||{}).value||CERT_FONT_DEF;
+  t.size_name=Number(($('#t_szn')||{}).value)||CERT_SZ_DEF.name;
+  t.size_detail=Number(($('#t_szd')||{}).value)||CERT_SZ_DEF.detail;
+  t.size_small=Number(($('#t_szs')||{}).value)||CERT_SZ_DEF.small;
+  t.size_sign=Number(($('#t_szg')||{}).value)||CERT_SZ_DEF.sign;
+  t.text_color=($('#t_color')||{}).value||CERT_SZ_DEF.color;
   t.recipient_type=CURTPL; t.active='Y';
   return t;
 }
@@ -8105,14 +8284,14 @@ async function applyCertStyleAll(){
      !confirm('ยังไม่ได้ใส่ภาพพื้นหลัง — จะล้างพื้นหลังของทุกประเภทให้เป็นว่างเปล่าใช่หรือไม่?')) return;
   if(!confirm('ใช้ค่าต่อไปนี้กับเกียรติบัตรทั้ง 4 ประเภท (นักเรียน · ครูผู้ฝึกสอน · คณะกรรมการตัดสิน · คณะกรรมการดำเนินงาน)\n\n'+
     '• ภาพพื้นหลัง\n• ชื่อและตำแหน่งผู้ลงนาม\n• ตำแหน่งบรรทัดชื่อ/รายละเอียด/หน่วยงาน\n'+
-    '• ข้อความนำ และบรรทัดวันที่\n\n'+
+    '• ข้อความนำ และบรรทัดวันที่\n• แบบตัวอักษร ขนาด และสีตัวอักษร\n\n'+
     'ข้อความ “บรรทัดรายละเอียด” และ “บรรทัดหน่วยงาน” ของแต่ละประเภทจะไม่ถูกแก้\n'+
     'ประเภทใดที่ยังไม่เคยตั้งค่า ระบบจะสร้างให้พร้อมข้อความมาตรฐาน')) return;
   try{
     const r=await api('applyCertStyleAll',{template:t, scope:SCOPE});
     CERTCFG=await api('certConfig',{scope:SCOPE});
     loadTpl();
-    alert('ใช้พื้นหลังและผู้ลงนามกับเกียรติบัตรครบ '+(r.applied||[]).length+' ประเภทแล้ว'+
+    alert('ใช้พื้นหลัง ผู้ลงนาม และรูปแบบตัวอักษรกับเกียรติบัตรครบ '+(r.applied||[]).length+' ประเภทแล้ว'+
       ((r.created&&r.created.length)? '\n(สร้างเทมเพลตใหม่ให้ '+r.created.length+' ประเภทที่ยังไม่เคยตั้งค่า)':''));
   }catch(e){ alert(e.message); }
 }
