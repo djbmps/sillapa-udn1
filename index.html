@@ -481,6 +481,13 @@ body[data-view="admin"] .utilbar{display:none}
 .cert .seal{position:absolute;left:0;right:0;bottom:13mm;text-align:center;font-size:15.3px}
 .cert .seal .l{border-bottom:1px dotted #6B5A3C;width:70mm;margin:0 auto 4px;height:14mm}
 .certwrap{overflow:auto;padding-bottom:6px}
+/* ตารางตั้งค่าบรรทัดบนเกียรติบัตร — ข้อความ ขนาด ตำแหน่ง อยู่ในแถวเดียวกัน */
+.tplgrid{width:100%;border-collapse:collapse;font-size:14.3px;background:#fff}
+.tplgrid th{background:var(--line-2);font-size:13.3px;font-weight:700;padding:8px 10px;text-align:left;white-space:nowrap}
+.tplgrid td{padding:6px 10px;border-top:1px solid var(--line-2);vertical-align:middle}
+.tplgrid td:first-child{white-space:nowrap;color:var(--ink-2);font-weight:600}
+.tplgrid input{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:#fff;font-family:inherit;font-size:14.3px}
+.tplgrid input[type=number]{text-align:center}
 .certrow{display:flex;gap:10px;align-items:center;padding:9px 11px;border-bottom:1px solid var(--line-2)}
 @media print{
   @page certpage{size:A4 landscape;margin:0}
@@ -2420,40 +2427,56 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
                 <div class="upthumb" id="certThumb" style="display:none"></div>
                 <details style="margin-top:9px"><summary class="hint" style="cursor:pointer">หรือวางลิงก์รูปเอง</summary>
                   <input id="t_bg" oninput="certPreview()" placeholder="https://…" style="margin-top:7px"></details></div>
-              <div class="fld"><label>ข้อความนำ</label><input id="t_intro" oninput="certPreview()"></div>
-              <div class="fld"><label>บรรทัดรายละเอียด</label><input id="t_detail" oninput="certPreview()"></div>
-              <div class="fld"><label>บรรทัดหน่วยงาน/โรงเรียน</label><input id="t_org" oninput="certPreview()"></div>
-              <div class="grid g3">
-                <div class="fld"><label>ตำแหน่งชื่อ (%)</label><input id="t_yn" type="number" oninput="certPreview()"></div>
-                <div class="fld"><label>ตำแหน่งรายละเอียด (%)</label><input id="t_yd" type="number" oninput="certPreview()"></div>
-                <div class="fld"><label>ตำแหน่งหน่วยงาน (%)</label><input id="t_yo" type="number" oninput="certPreview()"></div>
+              <!-- ตารางบรรทัดข้อความบนเกียรติบัตร — ข้อความ ขนาด และตำแหน่ง อยู่แถวเดียวกัน ปรับง่าย -->
+              <div class="fld" style="margin-top:4px">
+                <div class="row" style="margin-bottom:6px">
+                  <div style="flex:2;min-width:230px">
+                    <label style="display:block;font-size:13.8px;font-weight:600;margin-bottom:4px">แบบตัวอักษร (ใช้ทั้งใบ)</label>
+                    <select id="t_font" onchange="certPreview()" style="width:100%"></select></div>
+                  <div style="width:120px">
+                    <label style="display:block;font-size:13.8px;font-weight:600;margin-bottom:4px">สีตัวอักษร</label>
+                    <input id="t_color" type="color" oninput="certPreview()" style="width:100%;height:38px;padding:3px"></div>
+                  <div style="align-self:flex-end">
+                    <button class="btn g sm" onclick="certFontReset()">↺ คืนค่ามาตรฐาน</button></div>
+                </div>
+                <div class="hint" style="margin-bottom:8px">ฟอนต์ไทยที่ใช้ได้ฟรีทุกแบบ ไม่ต้องติดตั้งในเครื่อง
+                  · ขนาดเป็นพอยต์ · ตำแหน่งคือระยะจากขอบบนของกระดาษ คิดเป็นร้อยละของความสูง</div>
+
+                <div style="overflow:auto;border:1px solid var(--line);border-radius:10px">
+                <table class="tplgrid"><thead><tr>
+                  <th style="width:120px">บรรทัด</th><th>ข้อความ</th>
+                  <th style="width:86px">ขนาด (พอยต์)</th><th style="width:96px">ตำแหน่ง (%)</th></tr></thead>
+                <tbody>
+                  <tr><td>ข้อความนำ</td>
+                    <td><input id="t_intro" oninput="certPreview()"></td>
+                    <td><input id="t_szi" type="number" min="8" max="48" oninput="certPreview()"></td>
+                    <td><input id="t_yi" type="number" min="5" max="90" oninput="certPreview()"></td></tr>
+                  <tr><td><b>ชื่อผู้รับ</b></td>
+                    <td><span class="hint">ระบบเติมชื่อผู้รับให้อัตโนมัติ</span></td>
+                    <td><input id="t_szn" type="number" min="10" max="72" oninput="certPreview()"></td>
+                    <td><input id="t_yn" type="number" min="5" max="90" oninput="certPreview()"></td></tr>
+                  <tr><td>หน่วยงาน / โรงเรียน</td>
+                    <td><input id="t_org" oninput="certPreview()"></td>
+                    <td><input id="t_szo" type="number" min="8" max="48" oninput="certPreview()"></td>
+                    <td><input id="t_yo" type="number" min="5" max="90" oninput="certPreview()"></td></tr>
+                  <tr><td>บรรทัดรายละเอียด</td>
+                    <td><input id="t_detail" oninput="certPreview()"></td>
+                    <td><input id="t_szd" type="number" min="8" max="48" oninput="certPreview()"></td>
+                    <td><input id="t_yd" type="number" min="5" max="90" oninput="certPreview()"></td></tr>
+                  <tr><td>บรรทัดวันที่</td>
+                    <td><input id="t_date" oninput="certPreview()"></td>
+                    <td><input id="t_szt" type="number" min="8" max="48" oninput="certPreview()"></td>
+                    <td><input id="t_yt" type="number" min="5" max="90" oninput="certPreview()"></td></tr>
+                  <tr><td>ผู้ลงนาม</td>
+                    <td><div class="row" style="gap:6px;flex-wrap:nowrap">
+                        <input id="t_sn" oninput="certPreview()" placeholder="ชื่อผู้ลงนาม">
+                        <input id="t_sp" oninput="certPreview()" placeholder="ตำแหน่งผู้ลงนาม"></div></td>
+                    <td><input id="t_szg" type="number" min="8" max="40" oninput="certPreview()"></td>
+                    <td class="hint" style="text-align:center">ชิดขอบล่าง</td></tr>
+                </tbody></table></div>
               </div>
-              <!-- แบบและขนาดตัวอักษรบนเกียรติบัตร — ปรับแล้วเห็นผลในตัวอย่างทันที -->
-              <div class="fld"><label>แบบตัวอักษร</label>
-                <select id="t_font" onchange="certPreview()"></select>
-                <div class="hint">ทุกแบบเป็นฟอนต์ไทยที่ใช้ได้ฟรี ไม่ต้องติดตั้งในเครื่อง</div></div>
-              <div class="grid g2">
-                <div class="fld"><label>ขนาดชื่อผู้รับ (พอยต์)</label>
-                  <input id="t_szn" type="number" min="10" max="72" oninput="certPreview()"></div>
-                <div class="fld"><label>ขนาดบรรทัดรายละเอียด (พอยต์)</label>
-                  <input id="t_szd" type="number" min="8" max="48" oninput="certPreview()"></div>
-              </div>
-              <div class="grid g3">
-                <div class="fld"><label>ขนาดข้อความนำ/หน่วยงาน/วันที่</label>
-                  <input id="t_szs" type="number" min="8" max="40" oninput="certPreview()"></div>
-                <div class="fld"><label>ขนาดผู้ลงนาม</label>
-                  <input id="t_szg" type="number" min="8" max="40" oninput="certPreview()"></div>
-                <div class="fld"><label>สีตัวอักษร</label>
-                  <input id="t_color" type="color" oninput="certPreview()" style="height:40px;padding:3px"></div>
-              </div>
-              <div class="row" style="margin:-4px 0 10px">
-                <button class="btn g sm" onclick="certFontReset()">↺ คืนค่าตัวอักษรมาตรฐาน</button></div>
-              <div class="fld"><label>บรรทัดวันที่</label><input id="t_date" oninput="certPreview()"></div>
-              <div class="grid g2">
-                <div class="fld"><label>ชื่อผู้ลงนาม</label><input id="t_sn" oninput="certPreview()"></div>
-                <div class="fld"><label>ตำแหน่งผู้ลงนาม</label><input id="t_sp" oninput="certPreview()"></div>
-              </div>
-              <div class="row"><button class="btn" onclick="saveTpl()">บันทึกเทมเพลตนี้</button>
+
+              <div class="row" style="margin-top:4px"><button class="btn" onclick="saveTpl()">บันทึกเทมเพลตนี้</button>
                 <button class="btn g" onclick="applyCertStyleAll()"
                         title="คัดลอกพื้นหลัง ผู้ลงนาม ตำแหน่งบรรทัด และรูปแบบตัวอักษร ไปยังเกียรติบัตรทั้ง 4 ประเภท">
                   🖼️ ใช้พื้นหลังและตัวอักษรนี้กับทุกประเภท</button></div>
@@ -2465,7 +2488,8 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
                   — ใช้ตัวแปรเหล่านี้แทนการพิมพ์ “ครั้งที่ 74” ลงไปตรง ๆ ปีหน้าจะได้ไม่ต้องตามแก้</span></div>
             </div>
             <div><label style="font-size:13.8px;font-weight:600">ตัวอย่าง (ย่อขนาด)</label>
-              <div id="tplPrev" style="transform-origin:top left;overflow:hidden"></div></div>
+              <div id="tplPrev" style="transform-origin:top left;overflow:hidden"></div>
+              <div id="tplFitNote"></div></div>
           </div>
         </div></div>
 
@@ -2625,22 +2649,22 @@ const SEED_TPL=[
  {tpl_id:'T01',scope:'ALL',recipient_type:'student',name:'เกียรติบัตรนักเรียน',bg_url:'',
   line_intro:'ขอมอบเกียรติบัตรฉบับนี้ให้ไว้เพื่อแสดงว่า',
   line_detail:'ได้รับรางวัล {ผล} {รายการแข่งขัน} {ระดับชั้น}',line_org:'โรงเรียน{โรงเรียน}',
-  y_name:42,y_detail:52,y_org:60,line_date:'ให้ไว้ ณ วันที่ {วันที่}',
+  y_name:41,y_org:51,y_detail:59,y_intro:30,y_date:72,line_date:'ให้ไว้ ณ วันที่ {วันที่}',
   sign_name:'นายผู้อำนวยการสำนักงานเขตพื้นที่การศึกษา',sign_position:'ผู้อำนวยการสำนักงานเขตพื้นที่การศึกษาประถมศึกษาอุดรธานี เขต 1',active:'Y'},
  {tpl_id:'T02',scope:'ALL',recipient_type:'coach',name:'เกียรติบัตรครูผู้ฝึกสอน',bg_url:'',
   line_intro:'ขอมอบเกียรติบัตรฉบับนี้ให้ไว้เพื่อแสดงว่า',
   line_detail:'เป็นครูผู้ฝึกสอนนักเรียนได้รับรางวัล {ผล} {รายการแข่งขัน} {ระดับชั้น}',line_org:'โรงเรียน{โรงเรียน}',
-  y_name:42,y_detail:52,y_org:60,line_date:'ให้ไว้ ณ วันที่ {วันที่}',
+  y_name:41,y_org:51,y_detail:59,y_intro:30,y_date:72,line_date:'ให้ไว้ ณ วันที่ {วันที่}',
   sign_name:'นายผู้อำนวยการสำนักงานเขตพื้นที่การศึกษา',sign_position:'ผู้อำนวยการสำนักงานเขตพื้นที่การศึกษาประถมศึกษาอุดรธานี เขต 1',active:'Y'},
  {tpl_id:'T03',scope:'ALL',recipient_type:'judge',name:'เกียรติบัตรคณะกรรมการตัดสิน',bg_url:'',
   line_intro:'ขอมอบเกียรติบัตรฉบับนี้ให้ไว้เพื่อแสดงว่า',
   line_detail:'เป็นคณะกรรมการตัดสินการแข่งขัน {รายการแข่งขัน}',line_org:'{หน่วยงาน}',
-  y_name:42,y_detail:52,y_org:60,line_date:'ให้ไว้ ณ วันที่ {วันที่}',
+  y_name:41,y_org:51,y_detail:59,y_intro:30,y_date:72,line_date:'ให้ไว้ ณ วันที่ {วันที่}',
   sign_name:'นายผู้อำนวยการสำนักงานเขตพื้นที่การศึกษา',sign_position:'ผู้อำนวยการสำนักงานเขตพื้นที่การศึกษาประถมศึกษาอุดรธานี เขต 1',active:'Y'},
  {tpl_id:'T04',scope:'ALL',recipient_type:'staff',name:'เกียรติบัตรคณะกรรมการดำเนินงาน',bg_url:'',
   line_intro:'ขอมอบเกียรติบัตรฉบับนี้ให้ไว้เพื่อแสดงว่า',
   line_detail:'เป็น{หน้าที่}ในการจัด{ชื่องาน}',line_org:'{หน่วยงาน}',
-  y_name:42,y_detail:52,y_org:60,line_date:'ให้ไว้ ณ วันที่ {วันที่}',
+  y_name:41,y_org:51,y_detail:59,y_intro:30,y_date:72,line_date:'ให้ไว้ ณ วันที่ {วันที่}',
   sign_name:'นายผู้อำนวยการสำนักงานเขตพื้นที่การศึกษา',sign_position:'ผู้อำนวยการสำนักงานเขตพื้นที่การศึกษาประถมศึกษาอุดรธานี เขต 1',active:'Y'}];
 
 /* ============================ core ============================ */
@@ -7324,7 +7348,9 @@ const CERT_FONTS=[
   ['Bai Jamjuree','ใบจามจุรี (ไม่มีหัว · เรียบ)']
 ];
 const CERT_FONT_DEF='Sarabun';
-const CERT_SZ_DEF={name:24, detail:14, small:12, sign:12, color:'#1A1207'};
+const CERT_SZ_DEF={intro:12, name:24, detail:14, org:12, date:12, sign:12, color:'#1A1207'};
+/* ลำดับบรรทัดตามแบบเกียรติบัตรราชการ — ข้อความนำ → ชื่อ-สกุล → หน่วยงาน/โรงเรียน → รายละเอียดรางวัล → วันที่ */
+const CERT_Y_DEF={intro:30, name:41, org:51, detail:59, date:72};
 let CERT_FONTS_ON=false;
 function certLoadFonts(){
   if(CERT_FONTS_ON) return; CERT_FONTS_ON=true;
@@ -7339,18 +7365,30 @@ function certFillFontSel(){
 }
 function certFontReset(){
   const set=(id,v)=>{ const e=$('#'+id); if(e) e.value=v; };
-  set('t_font',CERT_FONT_DEF); set('t_szn',CERT_SZ_DEF.name); set('t_szd',CERT_SZ_DEF.detail);
-  set('t_szs',CERT_SZ_DEF.small); set('t_szg',CERT_SZ_DEF.sign); set('t_color',CERT_SZ_DEF.color);
+  set('t_font',CERT_FONT_DEF); set('t_color',CERT_SZ_DEF.color);
+  set('t_szi',CERT_SZ_DEF.intro); set('t_szn',CERT_SZ_DEF.name); set('t_szd',CERT_SZ_DEF.detail);
+  set('t_szo',CERT_SZ_DEF.org);   set('t_szt',CERT_SZ_DEF.date); set('t_szg',CERT_SZ_DEF.sign);
+  set('t_yi',CERT_Y_DEF.intro); set('t_yn',CERT_Y_DEF.name); set('t_yd',CERT_Y_DEF.detail);
+  set('t_yo',CERT_Y_DEF.org);   set('t_yt',CERT_Y_DEF.date);
   certPreview();
 }
 /** รูปแบบตัวอักษรของเทมเพลต — เติมค่ามาตรฐานให้เทมเพลตเก่าที่ยังไม่เคยตั้ง */
 function certStyleOf(t){
   t=t||{};
   const n=(v,d)=>{ const x=Number(v); return (x>0)? x : d; };
+  /* size_small เป็นค่าของรุ่นก่อน ใช้เป็นค่าตั้งต้นให้ข้อความนำ/หน่วยงาน/วันที่ ถ้ายังไม่ได้แยกไว้ */
+  const sm=n(t.size_small, 0);
   return { font: String(t.font_family||'')||CERT_FONT_DEF,
-           name: n(t.size_name, CERT_SZ_DEF.name), detail: n(t.size_detail, CERT_SZ_DEF.detail),
-           small: n(t.size_small, CERT_SZ_DEF.small), sign: n(t.size_sign, CERT_SZ_DEF.sign),
-           color: String(t.text_color||'')||CERT_SZ_DEF.color };
+           intro:  n(t.size_intro,  sm||CERT_SZ_DEF.intro),
+           name:   n(t.size_name,   CERT_SZ_DEF.name),
+           detail: n(t.size_detail, CERT_SZ_DEF.detail),
+           org:    n(t.size_org,    sm||CERT_SZ_DEF.org),
+           date:   n(t.size_date,   sm||CERT_SZ_DEF.date),
+           sign:   n(t.size_sign,   CERT_SZ_DEF.sign),
+           color:  String(t.text_color||'')||CERT_SZ_DEF.color,
+           yi: n(t.y_intro, CERT_Y_DEF.intro), yn: n(t.y_name, CERT_Y_DEF.name),
+           yd: n(t.y_detail, CERT_Y_DEF.detail), yo: n(t.y_org, CERT_Y_DEF.org),
+           yt: n(t.y_date, CERT_Y_DEF.date) };
 }
 const PT=v=>(Number(v)*1.3333).toFixed(1)+'px';
 const TYPE_TH={student:'นักเรียน',coach:'ครูผู้ฝึกสอน',judge:'คณะกรรมการตัดสิน',staff:'คณะกรรมการดำเนินงาน'};
@@ -7531,9 +7569,12 @@ function qrSvg(text, mm){
  *  ชื่อรายการแข่งขันบางรายการยาวมาก ถ้าไม่ย่อจะตกบรรทัดไปทับบรรทัดถัดไป */
 function certFit(root){
   const box=root||document;
+  const shrunk=[];
   box.querySelectorAll('.cert').forEach(c=>{
     const H=c.offsetHeight||794;
-    const lines=[...c.querySelectorAll('.ln')];
+    /* เรียงตามตำแหน่งจริงบนกระดาษ ไม่ใช่ลำดับใน HTML — ผู้ใช้สลับตำแหน่งบรรทัดเองได้ */
+    const lines=[...c.querySelectorAll('.ln')]
+      .sort((a,b)=>(parseFloat(a.style.top)||0)-(parseFloat(b.style.top)||0));
     lines.forEach((el,i)=>{
       el.style.whiteSpace='normal';
       const top=parseFloat(el.style.top)||0;
@@ -7544,14 +7585,17 @@ function certFit(root){
       const base=parseFloat(getComputedStyle(el).fontSize)||16;
       let fs=base, guard=0;
       while(el.scrollHeight>avail && fs>8.5 && guard++<80){ fs-=base*0.03; el.style.fontSize=fs.toFixed(2)+'px'; }
+      if(fs<base-0.4) shrunk.push((el.dataset.k||'บรรทัด')+' '+(base/1.3333).toFixed(0)+'→'+(fs/1.3333).toFixed(1)+' พอยต์');
     });
   });
+  return shrunk;
 }
 /** เรียกย่อขนาดหลังฟอนต์โหลดเสร็จด้วย เพราะความกว้างตัวอักษรเปลี่ยนเมื่อฟอนต์จริงมาแทนฟอนต์สำรอง */
-function certFitSoon(root){
-  certFit(root);
-  try{ if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>certFit(root)); }catch(e){}
-  setTimeout(()=>certFit(root), 450);
+function certFitSoon(root, cb){
+  const run=()=>{ const r=certFit(root); if(cb) cb(r); };
+  run();
+  try{ if(document.fonts&&document.fonts.ready) document.fonts.ready.then(run); }catch(e){}
+  setTimeout(run, 450);
 }
 function certHTML(it,tpl,cfg){
   const bg=tpl&&tpl.bg_url;
@@ -7559,11 +7603,11 @@ function certHTML(it,tpl,cfg){
   const st=certStyleOf(tpl);
   const base=`font-family:'${st.font}','Sarabun',serif;color:${st.color}`;
   return `<div class="cert ${bg?'':'noimg'}" style="${base}${bg?`;background-image:url('${imgSrc(bg)}')`:''}">
-    <div class="ln sm" style="top:30%;font-size:${PT(st.small)}">${fillCert(tpl.line_intro,it,cfg)}</div>
-    <div class="ln nm" style="top:${tpl.y_name||42}%;font-size:${PT(st.name)}">${qq(it.name||'')}</div>
-    <div class="ln dt" style="top:${tpl.y_detail||52}%;font-size:${PT(st.detail)}">${fillCert(tpl.line_detail,it,cfg)}</div>
-    <div class="ln sm" style="top:${tpl.y_org||60}%;font-size:${PT(st.small)}">${fillCert(tpl.line_org,it,cfg)}</div>
-    <div class="ln sm" style="top:70%;font-size:${PT(st.small)}">${fillCert(tpl.line_date,it,cfg)}</div>
+    <div class="ln sm" data-k="ข้อความนำ" style="top:${st.yi}%;font-size:${PT(st.intro)}">${fillCert(tpl.line_intro,it,cfg)}</div>
+    <div class="ln nm" data-k="ชื่อผู้รับ" style="top:${st.yn}%;font-size:${PT(st.name)}">${qq(it.name||'')}</div>
+    <div class="ln sm" data-k="หน่วยงาน/โรงเรียน" style="top:${st.yo}%;font-size:${PT(st.org)}">${fillCert(tpl.line_org,it,cfg)}</div>
+    <div class="ln dt" data-k="บรรทัดรายละเอียด" style="top:${st.yd}%;font-size:${PT(st.detail)}">${fillCert(tpl.line_detail,it,cfg)}</div>
+    <div class="ln sm" data-k="บรรทัดวันที่" style="top:${st.yt}%;font-size:${PT(st.date)}">${fillCert(tpl.line_date,it,cfg)}</div>
     ${ (tpl.sign_name||tpl.sign_position)
        ? `<div class="seal" style="font-size:${PT(st.sign)}"><div class="l"></div>(${qq(tpl.sign_name||'')})<br>${qq(tpl.sign_position||'')}</div>`
        : '' /* ยังไม่ได้ตั้งชื่อผู้ลงนาม — ไม่ต้องพิมพ์วงเล็บว่าง ( ) ติดไปบนเกียรติบัตร */ }
@@ -8258,11 +8302,13 @@ function loadTpl(){
     : '';
   $('#t_bg').value=t.bg_url||''; $('#t_intro').value=t.line_intro||'';
   $('#t_detail').value=t.line_detail||''; $('#t_org').value=t.line_org||'';
-  $('#t_yn').value=t.y_name||42; $('#t_yd').value=t.y_detail||52; $('#t_yo').value=t.y_org||60;
   certLoadFonts(); certFillFontSel();
   {const st=certStyleOf(t);
-   $('#t_font').value=st.font; $('#t_szn').value=st.name; $('#t_szd').value=st.detail;
-   $('#t_szs').value=st.small; $('#t_szg').value=st.sign; $('#t_color').value=st.color;}
+   $('#t_font').value=st.font; $('#t_color').value=st.color;
+   $('#t_szi').value=st.intro; $('#t_szn').value=st.name; $('#t_szd').value=st.detail;
+   $('#t_szo').value=st.org;   $('#t_szt').value=st.date; $('#t_szg').value=st.sign;
+   $('#t_yi').value=st.yi; $('#t_yn').value=st.yn; $('#t_yd').value=st.yd;
+   $('#t_yo').value=st.yo; $('#t_yt').value=st.yt;}
   $('#t_date').value=t.line_date||''; $('#t_sn').value=t.sign_name||''; $('#t_sp').value=t.sign_position||'';
   bindUploader('certDrop','t_bg','certThumb','certBar',2200,certPreview);
   if(t.bg_url) showThumb('certThumb',t.bg_url,null,DEMO()); else $('#certThumb').style.display='none';
@@ -8272,15 +8318,19 @@ function tplFromForm(){
   const t=Object.assign({},curTpl());
   t.bg_url=$('#t_bg').value.trim(); t.line_intro=$('#t_intro').value;
   t.line_detail=$('#t_detail').value; t.line_org=$('#t_org').value;
-  t.y_name=Number($('#t_yn').value)||42; t.y_detail=Number($('#t_yd').value)||52;
-  t.y_org=Number($('#t_yo').value)||60; t.line_date=$('#t_date').value;
+  t.line_date=$('#t_date').value;
   t.sign_name=$('#t_sn').value; t.sign_position=$('#t_sp').value;
-  /* รูปแบบตัวอักษร */
+  /* ตำแหน่งแต่ละบรรทัด (ร้อยละจากขอบบน) */
+  const num=(id,d)=>Number((($('#'+id)||{}).value))||d;
+  t.y_intro =num('t_yi',CERT_Y_DEF.intro);  t.y_name=num('t_yn',CERT_Y_DEF.name);
+  t.y_detail=num('t_yd',CERT_Y_DEF.detail); t.y_org =num('t_yo',CERT_Y_DEF.org);
+  t.y_date  =num('t_yt',CERT_Y_DEF.date);
+  /* แบบและขนาดตัวอักษร */
   t.font_family=($('#t_font')||{}).value||CERT_FONT_DEF;
-  t.size_name=Number(($('#t_szn')||{}).value)||CERT_SZ_DEF.name;
-  t.size_detail=Number(($('#t_szd')||{}).value)||CERT_SZ_DEF.detail;
-  t.size_small=Number(($('#t_szs')||{}).value)||CERT_SZ_DEF.small;
-  t.size_sign=Number(($('#t_szg')||{}).value)||CERT_SZ_DEF.sign;
+  t.size_intro =num('t_szi',CERT_SZ_DEF.intro);  t.size_name  =num('t_szn',CERT_SZ_DEF.name);
+  t.size_detail=num('t_szd',CERT_SZ_DEF.detail); t.size_org   =num('t_szo',CERT_SZ_DEF.org);
+  t.size_date  =num('t_szt',CERT_SZ_DEF.date);   t.size_sign  =num('t_szg',CERT_SZ_DEF.sign);
+  t.size_small =t.size_org;      /* เผื่อรุ่นเก่าที่ยังอ่านคอลัมน์นี้ */
   t.text_color=($('#t_color')||{}).value||CERT_SZ_DEF.color;
   t.recipient_type=CURTPL; t.active='Y';
   return t;
@@ -8301,7 +8351,13 @@ function certPreview(){
   $('#tplPrev').innerHTML=`<div style="transform:scale(${scale});transform-origin:top left;width:1122px">
     ${certHTML(SAMPLE[CURTPL],t,cfg)}</div>`;
   $('#tplPrev').style.height=Math.round(794*scale+8)+'px';
-  certFitSoon($('#tplPrev'));
+  certFitSoon($('#tplPrev'), msg=>{
+    const n=$('#tplFitNote'); if(!n) return;
+    n.innerHTML = msg.length
+      ? '<div class="note w" style="margin-top:8px"><span>↘️</span><div><b>พื้นที่ไม่พอ ระบบย่อขนาดให้ชั่วคราว</b> — '
+        +msg.map(qq).join(' · ')+'<br>ถ้าต้องการใช้ขนาดที่ตั้งไว้จริง ให้เพิ่มระยะห่างระหว่างบรรทัดในคอลัมน์ “ตำแหน่ง (%)”</div></div>'
+      : '';
+  });
 }
 /** ใช้พื้นหลัง/ผู้ลงนาม/ตำแหน่งบรรทัดของแท็บนี้ กับเกียรติบัตรทุกประเภทในครั้งเดียว
  *  ตั้งค่าแค่รอบเดียวแทนที่จะอัปโหลดพื้นหลังซ้ำทีละประเภท */
