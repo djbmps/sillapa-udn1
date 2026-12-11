@@ -1307,10 +1307,19 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
       <!-- เลือกรายการที่จะสมัครใหม่ ไว้บนสุดเพราะเป็นงานที่ทำบ่อยที่สุด
            ปุ่ม “+ เพิ่มผู้สมัคร” อยู่ติดกับช่องเลือกรายการ เพื่อให้เห็นว่ากำลังเพิ่มให้รายการใด -->
       <label style="font-size:13.8px;font-weight:600;display:block;margin-bottom:5px">เลือกรายการที่จะสมัคร</label>
+      <!-- กรองก่อนเลือก — รายการมี 187 รายการ ถ้าไล่หาในลิสต์เดียวจะหายาก -->
+      <div class="row" style="margin-bottom:7px">
+        <select id="entCat" onchange="entFilterActs()"
+                style="flex:1;min-width:220px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff"></select>
+        <input id="entQ" placeholder="🔎 พิมพ์ชื่อรายการ / รหัส / ระดับชั้น…" oninput="entFilterActs()"
+               style="flex:1;min-width:220px;padding:9px 13px;border:1px solid var(--line);border-radius:10px">
+        <button class="btn g sm" onclick="entClearFilter()">ล้างตัวกรอง</button>
+      </div>
       <div class="row" style="margin-bottom:6px">
         <select id="entAct" onchange="renderEntries()" style="flex:1;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff"></select>
         <button class="btn" id="entAddBtn" onclick="editEntry(null)">+ เพิ่มผู้สมัคร</button>
       </div>
+      <div class="hint" id="entActCount" style="margin:-2px 0 8px"></div>
       <div class="hint" id="entPickHint" style="margin-bottom:14px"></div>
       <!-- ตารางผู้สมัครรายรายการ — ซ่อนในหน้าจอของบัญชีโรงเรียน เพราะดูรวมที่ตารางล่างได้แล้ว -->
       <div class="card" id="entTblWrap" style="margin-bottom:18px"><div class="cb" style="padding:0;overflow:auto;max-height:50vh"><table id="entTbl"></table></div></div>
@@ -9344,6 +9353,47 @@ function fillActSelects(){
     const e=$(id); if(!e) return;
     const v=e.value; e.innerHTML=opt; if(v) e.value=v;
   });
+  /* ช่องเลือกหมวดหมู่ของหน้าลงทะเบียน — เติมรายชื่อกลุ่มสาระพร้อมจำนวนรายการ */
+  const cs=$('#entCat');
+  if(cs){
+    const keep=cs.value;
+    cs.innerHTML='<option value="">ทุกกลุ่มสาระ ('+A.length+' รายการ)</option>'+
+      Object.keys(byCat).sort((x,y)=>x.localeCompare(y,'th'))
+        .map(c=>`<option value="${qq(c)}">${qq(c)} (${byCat[c].length})</option>`).join('');
+    if(keep) cs.value=keep;
+    entFilterActs();
+  }
+}
+/** กรองรายการในช่อง “เลือกรายการที่จะสมัคร” ตามกลุ่มสาระและคำค้น
+ *  ซ่อน option ที่ไม่ตรง แทนการสร้างใหม่ เพื่อให้รายการที่เลือกไว้เดิมไม่หลุด */
+function entFilterActs(){
+  const sel=$('#entAct'); if(!sel) return;
+  const cat=String(($('#entCat')||{}).value||'');
+  const q=String(($('#entQ')||{}).value||'').trim().toLowerCase();
+  let shown=0, firstOk=null;
+  [...sel.querySelectorAll('optgroup')].forEach(g=>{
+    let hit=0;
+    [...g.querySelectorAll('option')].forEach(o=>{
+      const okCat = !cat || g.label.indexOf(cat)===0;
+      const okQ   = !q || o.textContent.toLowerCase().indexOf(q)>=0;
+      const ok = okCat && okQ;
+      o.hidden=!ok; o.disabled=!ok;
+      if(ok){ hit++; shown++; if(!firstOk) firstOk=o; }
+    });
+    g.hidden = !hit;
+  });
+  /* รายการที่เลือกค้างอยู่ถูกกรองออกไปแล้ว ให้เด้งไปรายการแรกที่เหลือ */
+  const cur=sel.selectedOptions[0];
+  if((!cur || cur.hidden) && firstOk){ sel.value=firstOk.value; renderEntries(); }
+  const c=$('#entActCount');
+  if(c) c.innerHTML = (cat||q)
+    ? 'พบ <b>'+shown+'</b> รายการตามตัวกรอง'+(shown?'':' — ลองเปลี่ยนกลุ่มสาระหรือคำค้น')
+    : '';
+}
+function entClearFilter(){
+  const c=$('#entCat'); if(c) c.value='';
+  const q=$('#entQ'); if(q) q.value='';
+  entFilterActs();
 }
 
 /** รอบการแข่งขันของเว็บที่เปิดอยู่ — เว็บเขต = รอบระดับเขต (DISTRICT) ซึ่งมีเฉพาะทีมตัวแทนที่กลุ่มโอนขึ้นมา
@@ -9588,6 +9638,8 @@ function printEntryList(){
 
 /** กดแก้ไขจากตารางสรุป — เลือกรายการนั้นให้ก่อน แล้วค่อยเปิดฟอร์ม */
 function goEntryAct(actId, entryId){
+  /* ล้างตัวกรองก่อน ไม่งั้นรายการเป้าหมายอาจถูกซ่อนอยู่จนเลือกไม่ได้ */
+  try{ entClearFilter(); }catch(e){}
   const sel=$('#entAct'); if(sel && sel.value!==actId){ sel.value=actId; renderEntries(); }
   setTimeout(()=>editEntry(entryId), 60);
 }
