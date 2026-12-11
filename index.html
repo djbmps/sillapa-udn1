@@ -57,10 +57,10 @@ h1,h2,h3,h4{margin:0;line-height:1.35;font-weight:700;letter-spacing:-.01em}
 .ng>span.ngh{display:flex;align-items:center;justify-content:space-between;gap:6px;cursor:pointer;
   user-select:none;border-radius:8px;margin:0 0 4px;padding:5px 8px;transition:color .15s,background .15s}
 .ng>span.ngh:hover{background:rgba(255,255,255,.05);color:#C3D2EC}
-.ng>span.ngh .cv{font-style:normal;font-size:10.3px;opacity:.55;transition:transform .18s}
-.ng>span.ngh .ncnt{margin-left:auto;margin-right:4px;font-size:10.3px;font-weight:600;
-  color:#C9A227;background:rgba(201,162,39,.14);border-radius:999px;padding:1px 7px;white-space:nowrap}
-.ng>span.ngh .ncnt:empty{display:none}
+/* เมนูกางไว้ทั้งหมดเสมอ — ไม่มีลูกศรพับ และหัวข้อหมวดไม่ใช่ปุ่มอีกต่อไป */
+.ng>span.ngh .cv,.ng>span.ngh .ncnt{display:none}
+.ng>span.ngh{cursor:default}
+.ng>span.ngh:hover{background:transparent}
 .ng.cl>.ngb{display:none}
 .ng.cl>span.ngh .cv{transform:rotate(-90deg)}
 .ng.act>span.ngh{color:#C9A227}
@@ -4509,20 +4509,13 @@ const GICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 const K_NAV='sillapa.nav.v1';
 function navState(){ try{ return JSON.parse(LS.getItem(K_NAV)||'{}')||{}; }catch(e){ return {}; } }
 function navStateSave(o){ try{ LS.setItem(K_NAV, JSON.stringify(o)); }catch(e){} }
-/** พับ/กางหมวดเมนู */
-function togSec(h){
-  const sec=h.closest('.ng'); if(!sec) return;
-  const cl=sec.classList.toggle('cl');
-  const st=navState(); st[sec.dataset.sec||'']=cl?1:0; navStateSave(st);
-  try{ syncNavSections(); }catch(e){}
-}
-/** นำสถานะพับ/กางที่จำไว้มาใช้ */
+/** หมวดเมนูกางไว้ทั้งหมดเสมอ — ไม่ให้พับได้อีก
+ *  เดิมกดชื่อหมวดแล้วพับเก็บ และระบบจำสถานะไว้ ทำให้ผู้ใช้หลายคนนึกว่าเมนูหายไป */
+function togSec(){ /* ปิดการพับเมนูแล้ว */ }
+/** กางทุกหมวด และล้างสถานะพับที่เคยจำไว้ในเครื่อง */
 function applySecState(root){
-  const st=navState();
-  (root? [root] : $$('.ng[data-sec]')).forEach(sec=>{
-    if(!sec.dataset.sec) return;
-    sec.classList.toggle('cl', st[sec.dataset.sec]===1);
-  });
+  (root? [root] : $$('.ng[data-sec]')).forEach(sec=>sec.classList.remove('cl'));
+  try{ LS.removeItem(K_NAV); }catch(e){}
 }
 /** ซ่อนหัวข้อหมวดที่ไม่มีเมนูให้ใช้เลย และเน้นหมวดของหน้าที่เปิดอยู่ */
 function syncNavSections(){
@@ -4531,12 +4524,7 @@ function syncNavSections(){
     const usable=btns.filter(b=> b.style.display!=='none' && !b.classList.contains('hide'));
     sec.style.display = usable.length? '' : 'none';
     sec.classList.toggle('act', btns.some(b=>b.classList.contains('on') && b.style.display!=='none'));
-    /* หมวดที่พับอยู่ ให้บอกจำนวนเมนูที่ซ่อนไว้ด้วย
-       เดิมมีแค่ลูกศรเล็ก ๆ ผู้ใช้จึงนึกว่าเมนูหายไปจากระบบ */
-    const h=sec.querySelector('.ngh'); if(!h) return;
-    let b=h.querySelector('.ncnt');
-    if(!b){ b=document.createElement('b'); b.className='ncnt'; h.insertBefore(b, h.querySelector('.cv')); }
-    b.textContent = sec.classList.contains('cl')? usable.length+' เมนู' : '';
+    sec.classList.remove('cl');     /* กางไว้เสมอ ไม่ให้เมนูหายจากสายตา */
   });
 }
 /** กางหมวดที่มีหน้าซึ่งกำลังเปิดอยู่ ให้ผู้ใช้เห็นว่าตัวเองอยู่ตรงไหน */
