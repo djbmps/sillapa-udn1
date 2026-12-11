@@ -1842,6 +1842,12 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
     </section>
 
     <!-- ---------- เกียรติบัตร (สาธารณะ) ---------- -->
+    <!-- ---------- ยืนยันความถูกต้องของเกียรติบัตร (เปิดจากคิวอาร์โค้ด) ---------- -->
+    <section class="page" id="p-vrf">
+      <div class="hd"><div><h2>ตรวจสอบเกียรติบัตร</h2><p id="vrfSub"></p></div></div>
+      <div id="vrfBox"></div>
+    </section>
+
     <section class="page" id="p-cert">
       <div class="hd"><div><h2>ดาวน์โหลดเกียรติบัตร</h2><p id="certSub"></p></div></div>
       <div id="certGate"></div>
@@ -4341,7 +4347,7 @@ const PUBLIC_PAGES=[['home','หน้าแรก'],['acts','รายการ
   ['apply','สมัครคณะกรรมการตัดสิน'],
   ['entrants','ผู้เข้าแข่งขัน'],
   ['sched','ตารางแข่งขัน'],['results','ผลการแข่งขัน'],['medals','ตารางเหรียญ'],
-  ['cert','เกียรติบัตร'],['subs','ขอเปลี่ยนตัว'],['docs','เอกสารดาวน์โหลด'],
+  ['cert','เกียรติบัตร'],['vrf','ตรวจสอบเกียรติบัตร'],['subs','ขอเปลี่ยนตัว'],['docs','เอกสารดาวน์โหลด'],
   ['gsites','เว็บกลุ่มโรงเรียน']];
 /* ทะเบียนโรงเรียนไม่อยู่ในเมนูสาธารณะ — เปิดดูได้เฉพาะฝั่งหลังบ้านของเขตและกลุ่ม */
 
@@ -4604,6 +4610,8 @@ function navFilter(q, clear){
 }
 function pubPages(){
   return PUBLIC_PAGES.filter(x =>
+    /* หน้าตรวจสอบเกียรติบัตรเปิดจากคิวอาร์โค้ดเท่านั้น ไม่ต้องมีปุ่มในเมนู */
+    x[0]==='vrf'   ? false :
     x[0]==='cert'  ? isOpen('cert_open') :
     x[0]==='subs'  ? subWin().open :
     /* เมนู “เว็บกลุ่มโรงเรียน” มีเฉพาะบนเว็บระดับเขต และเฉพาะบัญชีที่ดูได้ทุกกลุ่ม
@@ -7464,7 +7472,8 @@ function certHTML(it,tpl,cfg){
 function certVerifyUrl(it,cfg){
   const base=location.origin+location.pathname;
   const sc=it.group_code && it.group_code!=='ALL' ? it.group_code : 'ALL';
-  return base+'#?scope='+sc+'&page=cert&no='+encodeURIComponent(certNo(it,cfg));
+  return base+'#?scope='+sc+'&page=vrf&no='+encodeURIComponent(certNo(it,cfg))
+       +(it.sig? '&sig='+encodeURIComponent(it.sig) : '');
 }
 
 /* ---------- หน้าสาธารณะ ---------- */
@@ -7472,6 +7481,68 @@ function certVerifyUrl(it,cfg){
 function certScanNo(){
   try{ const q=new URLSearchParams((location.hash||'').replace(/^#\??/,''));
     return (q.get('no')||'').trim(); }catch(e){ return ''; }
+}
+/* ============================ ตรวจสอบเกียรติบัตรจากคิวอาร์โค้ด ============================
+   สแกนแล้วเห็นทันทีว่าเกียรติบัตรฉบับนั้นออกจากระบบจริงหรือไม่
+   พร้อมข้อมูลที่พิมพ์อยู่บนตัวเกียรติบัตร ดึงสด ๆ จากฐานข้อมูล ไม่ใช่สะท้อนเลขที่กลับมาเฉย ๆ */
+function vrfParam(k){
+  try{ const q=new URLSearchParams((location.hash||'').replace(/^#\??/,''));
+    return (q.get(k)||'').trim(); }catch(e){ return ''; }
+}
+const VRF_TYPE={student:'นักเรียนผู้เข้าแข่งขัน', coach:'ครูผู้ฝึกสอน',
+                judge:'คณะกรรมการตัดสิน', staff:'คณะกรรมการดำเนินงาน'};
+function renderVerify(){
+  const box=$('#vrfBox'); if(!box) return;
+  const no=vrfParam('no'), sig=vrfParam('sig');
+  $('#vrfSub').textContent = SCOPE==='ALL'? districtName() : groupName(SCOPE);
+  if(!no){
+    box.innerHTML=`<div class="note w"><span>📵</span><div><b>ไม่พบเลขที่เกียรติบัตรในลิงก์</b><br>
+      กรุณาสแกนคิวอาร์โค้ดที่มุมล่างขวาของเกียรติบัตรฉบับจริง</div></div>`;
+    return;
+  }
+  box.innerHTML='<div class="note i" style="margin:0"><span>⏳</span><div>กำลังตรวจสอบกับฐานข้อมูล…</div></div>';
+  api('verifyCert',{scope:SCOPE, no:no, sig:sig}).then(r=>{
+    if(!r.found){
+      box.innerHTML=`<div class="card"><div class="cb" style="text-align:center;padding:34px 20px">
+        <div style="font-size:50px;line-height:1">❌</div>
+        <h3 style="margin:8px 0 4px;color:var(--bad)">ตรวจสอบไม่ผ่าน</h3>
+        <div class="hint" style="font-size:15.3px">${qq(r.reason||'ไม่พบข้อมูลเกียรติบัตรฉบับนี้')}</div>
+        <div class="hint" style="margin-top:12px">เลขที่ที่สแกนมา · ${qq(no)}</div>
+        <div class="hint" style="margin-top:10px">หากเชื่อว่าเกียรติบัตรถูกต้อง
+          กรุณาติดต่อผู้ดูแลระบบของ${SCOPE==='ALL'? 'สำนักงานเขต' : 'กลุ่มโรงเรียน'}</div>
+      </div></div>`;
+      return;
+    }
+    const row=(l,v)=>v? `<tr><td style="width:38%;color:var(--ink-3)">${l}</td><td><b>${qq(String(v))}</b></td></tr>` : '';
+    const medal = r.medal? r.medal+(r.rank? ' · '+rankWord(r.rank):'')+(r.total? ' · '+r.total+' คะแนน':'') : '';
+    box.innerHTML=`<div class="card"><div class="cb">
+        <div style="text-align:center;padding:10px 0 16px;border-bottom:1px solid var(--line)">
+          <div style="font-size:48px;line-height:1">✅</div>
+          <h3 style="margin:8px 0 2px;color:var(--ok)">เกียรติบัตรฉบับนี้ออกโดยระบบจริง</h3>
+          <div class="hint">เลขที่ ${qq(r.no)} · ออกโดย ${qq(districtName())}</div></div>
+        <table style="margin-top:12px"><tbody>
+          ${row('ชื่อผู้รับ', r.name)}
+          ${row('ประเภท', VRF_TYPE[r.type]||r.type)}
+          ${row('รายการแข่งขัน', r.act_name)}
+          ${row('ระดับชั้น', r.level)}
+          ${row('ผลการแข่งขัน', medal)}
+          ${row('โรงเรียน', r.school? cleanName(r.school) : '')}
+          ${row('หน่วยงาน', r.org? cleanName(r.org) : '')}
+          ${row('หน้าที่', r.duty)}
+          ${row('งาน', eventName())}
+          ${row('ระดับการแข่งขัน', r.group_code && r.group_code!=='ALL'
+              ? 'รอบคัดเลือก · '+groupName(r.group_code) : 'ระดับเขตพื้นที่การศึกษา')}
+          ${row('วันที่ในเกียรติบัตร', r.event_date? thDateLong(r.event_date) : '')}
+        </tbody></table>
+        <div class="row" style="margin-top:14px">
+          ${r.act_id? `<button class="btn g sm" onclick="go('results');setTimeout(()=>openActResult('${r.act_id}'),500)">📣 ดูผลการแข่งขันรายการนี้</button>`:''}
+          <button class="btn g sm" onclick="go('cert')">🎖️ หน้าดาวน์โหลดเกียรติบัตร</button>
+          <button class="btn g sm" onclick="go('home')">🏠 หน้าแรก</button></div>
+        <div class="hint" style="margin-top:12px">ข้อมูลนี้ดึงจากฐานข้อมูลการแข่งขันโดยตรง ณ เวลาที่สแกน</div>
+      </div></div>`;
+  }).catch(e=>{
+    box.innerHTML='<div class="note b"><span>⚠️</span><div>ตรวจสอบไม่สำเร็จ — '+qq(e.message||String(e))+'</div></div>';
+  });
 }
 function renderCert(){
   $('#certSub').textContent = SCOPE==='ALL'? 'ระดับเขต — สพป.อุดรธานี เขต 1' : groupName(SCOPE);
@@ -8515,7 +8586,7 @@ function renderPage(p){
     judges:renderJudges, perm:renderPerm, season:renderSeason, backup:renderBackup, admins:renderAdmins,
     apply:renderApply, judgeapp:renderJudgeApp,
     subs:renderSubsPublic, submgr:renderSubMgr, gsites:renderGSites, schedmgr:renderSchedMgr, region:renderRegion,
-    entrants:renderEntrants, report:renderReport,
+    entrants:renderEntrants, report:renderReport, vrf:renderVerify,
     rules:renderRules, rulesmgr:renderRulesMgr}[p]||(()=>{}))();
 }
 
