@@ -9816,13 +9816,13 @@ function printEntryList(){
         <table class="sm" style="margin-top:4px;width:100%"><thead><tr>
           <th style="width:34px">ที่</th>${isSchool? '' : '<th>โรงเรียน</th>'}
           <th>ผู้เข้าแข่งขัน</th><th>ครูผู้ฝึกสอน</th>
-          <th style="width:58px">สถานะ</th></tr></thead><tbody>`+
+          <th style="width:86px">หมายเหตุ</th></tr></thead><tbody>`+
         es.map((e,i)=>`<tr><td class="num">${i+1}</td>`+
           (isSchool? '' : `<td>${qq(nameOf(e.school_smis))}${
             e.from_group? '<br><span class="tiny">ตัวแทน '+qq(groupName(e.from_group))+'</span>':''}</td>`)+
           `<td>${(e.students||[]).map((s,n)=>(n+1)+'. '+stuName(s)).join('<br>')||'—'}</td>
            <td>${(e.coaches||[]).map((c,n)=>(n+1)+'. '+coName(c)).join('<br>')||'—'}</td>
-           <td class="num">${qq(e.status||'')}</td></tr>`).join('')+
+           <td></td></tr>`).join('')+
         `</tbody></table>`;
     });
 
