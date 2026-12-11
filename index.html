@@ -4343,6 +4343,13 @@ function roleTh(r){ const t={district_admin:'ผู้ดูแลเขต',gro
 
 
 /* ============================ หน้าเว็บสาธารณะ / หลังบ้าน ============================ */
+/* คิวอาร์โค้ดบนเกียรติบัตรพาเข้ามาพร้อมเลขที่และรหัสตรวจสอบ
+   ต้องจำไว้ตั้งแต่ตอนเปิดหน้า เพราะระบบจะเขียนที่อยู่ใหม่เหลือแค่ scope/page/view */
+const VRF0 = (function(){
+  try{ const q=new URLSearchParams((location.hash||'').replace(/^#\??/,''));
+    return { no:(q.get('no')||'').trim(), sig:(q.get('sig')||'').trim(), scope:(q.get('scope')||'').trim() };
+  }catch(e){ return {no:'',sig:'',scope:''}; }
+})();
 const PUBLIC_PAGES=[['home','หน้าแรก'],['acts','รายการแข่งขัน'],['rules','เกณฑ์การแข่งขัน'],
   ['apply','สมัครคณะกรรมการตัดสิน'],
   ['entrants','ผู้เข้าแข่งขัน'],
@@ -7485,23 +7492,22 @@ function certScanNo(){
 /* ============================ ตรวจสอบเกียรติบัตรจากคิวอาร์โค้ด ============================
    สแกนแล้วเห็นทันทีว่าเกียรติบัตรฉบับนั้นออกจากระบบจริงหรือไม่
    พร้อมข้อมูลที่พิมพ์อยู่บนตัวเกียรติบัตร ดึงสด ๆ จากฐานข้อมูล ไม่ใช่สะท้อนเลขที่กลับมาเฉย ๆ */
-function vrfParam(k){
-  try{ const q=new URLSearchParams((location.hash||'').replace(/^#\??/,''));
-    return (q.get(k)||'').trim(); }catch(e){ return ''; }
-}
 const VRF_TYPE={student:'นักเรียนผู้เข้าแข่งขัน', coach:'ครูผู้ฝึกสอน',
                 judge:'คณะกรรมการตัดสิน', staff:'คณะกรรมการดำเนินงาน'};
 function renderVerify(){
   const box=$('#vrfBox'); if(!box) return;
-  const no=vrfParam('no'), sig=vrfParam('sig');
-  $('#vrfSub').textContent = SCOPE==='ALL'? districtName() : groupName(SCOPE);
+  const no=VRF0.no, sig=VRF0.sig;
+  const vsc=VRF0.scope || SCOPE;
+  $('#vrfSub').textContent = vsc==='ALL'? districtName() : groupName(vsc);
   if(!no){
     box.innerHTML=`<div class="note w"><span>📵</span><div><b>ไม่พบเลขที่เกียรติบัตรในลิงก์</b><br>
       กรุณาสแกนคิวอาร์โค้ดที่มุมล่างขวาของเกียรติบัตรฉบับจริง</div></div>`;
     return;
   }
   box.innerHTML='<div class="note i" style="margin:0"><span>⏳</span><div>กำลังตรวจสอบกับฐานข้อมูล…</div></div>';
-  api('verifyCert',{scope:SCOPE, no:no, sig:sig}).then(r=>{
+  /* ไม่ส่ง token — หน้านี้เปิดจากคิวอาร์โค้ด ผู้สแกนส่วนใหญ่ยังไม่ได้เข้าสู่ระบบ
+     และถ้าส่ง token ของผู้ดูแลกลุ่มไป ระบบจะบังคับขอบเขตเป็นกลุ่มของผู้นั้นแทน */
+  api('verifyCert',{scope:vsc, no:no, sig:sig, token:''}).then(r=>{
     if(!r.found){
       box.innerHTML=`<div class="card"><div class="cb" style="text-align:center;padding:34px 20px">
         <div style="font-size:50px;line-height:1">❌</div>
@@ -7509,7 +7515,7 @@ function renderVerify(){
         <div class="hint" style="font-size:15.3px">${qq(r.reason||'ไม่พบข้อมูลเกียรติบัตรฉบับนี้')}</div>
         <div class="hint" style="margin-top:12px">เลขที่ที่สแกนมา · ${qq(no)}</div>
         <div class="hint" style="margin-top:10px">หากเชื่อว่าเกียรติบัตรถูกต้อง
-          กรุณาติดต่อผู้ดูแลระบบของ${SCOPE==='ALL'? 'สำนักงานเขต' : 'กลุ่มโรงเรียน'}</div>
+          กรุณาติดต่อผู้ดูแลระบบของ${vsc==='ALL'? 'สำนักงานเขต' : 'กลุ่มโรงเรียน'}</div>
       </div></div>`;
       return;
     }
@@ -8532,7 +8538,12 @@ $$('.nv[data-p]').forEach(b=>b.onclick=()=>go(b.dataset.p));
    ประวัติให้เบราว์เซอร์ กดย้อนกลับจะกลับมาหน้าก่อนหน้าในเว็บตามปกติ            */
 let NAV_POP=false;                 /* กำลังย้อนกลับอยู่ — อย่าเพิ่มประวัติซ้ำ */
 let NAV_READY=false;               /* ยังเปิดเว็บครั้งแรกอยู่ — ยังไม่ต้องเก็บประวัติ */
-function navUrl(){ return '#?scope='+SCOPE+'&page='+PAGE+'&view='+VIEW; }
+function navUrl(){
+  let u='#?scope='+SCOPE+'&page='+PAGE+'&view='+VIEW;
+  /* หน้าตรวจสอบเกียรติบัตรต้องคงเลขที่และรหัสตรวจสอบไว้ในที่อยู่ กดรีเฟรชหรือย้อนกลับจึงยังใช้ได้ */
+  if(PAGE==='vrf' && VRF0.no) u+='&no='+encodeURIComponent(VRF0.no)+(VRF0.sig? '&sig='+encodeURIComponent(VRF0.sig):'');
+  return u;
+}
 function syncUrl(){
   const u=navUrl();
   if(NAV_POP) return;                       /* ย้อนกลับ: ที่อยู่ถูกต้องอยู่แล้ว */
