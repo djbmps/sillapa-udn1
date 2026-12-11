@@ -252,6 +252,19 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#151210,#4A1F0C
   -webkit-mask-image:linear-gradient(180deg,transparent,#000 22%);
           mask-image:linear-gradient(180deg,transparent,#000 22%);pointer-events:none}
 .login .l>*{position:relative;z-index:1}
+/* ลิขสิทธิ์ผู้พัฒนา — มุมล่างซ้ายของหน้าเข้าสู่ระบบ */
+.login .ldev{position:absolute;left:40px;right:40px;bottom:22px;z-index:2;
+  font-size:12.3px;line-height:1.7;color:rgba(255,255,255,.78);
+  text-shadow:0 1px 10px rgba(0,0,0,.55)}
+.login .ldev b{color:#fff;font-weight:600}
+.login .ldev a{color:rgba(255,255,255,.9)}
+.login .rdev{display:none}
+@media(max-width:860px){
+  .login .ldev{display:none}
+  .login .rdev{display:block;margin-top:22px;text-align:center;font-size:12.3px;
+    line-height:1.7;color:var(--ink-3)}
+  .login .rdev b{color:var(--ink-2,#4A3A22)}
+}
 .login .l h2{font-size:31.3px;margin:14px 0 10px;max-width:380px;text-shadow:0 2px 14px rgba(0,0,0,.45)}
 .login .l p{color:#F6D9E4;max-width:400px;margin:0;text-shadow:0 1px 10px rgba(0,0,0,.45)}
 /* หน้าเข้าสู่ระบบ — เอากล่องพื้นขาวหลังโลโก้ออก ใช้โลโก้สีอ่อนบนภาพพื้นหลังเข้ม
@@ -950,6 +963,7 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
       <span style="font-size:12.3px;letter-spacing:.14em;background:rgba(255,255,255,.18);padding:4px 12px;border-radius:999px;align-self:flex-start;font-weight:600" id="loginKw">งานศิลปหัตถกรรมนักเรียน</span>
       <h2 id="loginTitle">ระบบจัดการแข่งขัน<br>งานศิลปหัตถกรรมนักเรียน</h2>
       <p id="loginSub">สพป.อุดรธานี เขต 1 · ปีการศึกษา 2569 — รับสมัคร จัดตาราง ให้คะแนน ประกาศผล และโอนตัวแทนเข้าระดับเขต</p>
+      <div class="ldev" id="loginDev"></div>
     </div>
     <div class="r">
       <div class="lgbox">
@@ -975,6 +989,8 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
           <span class="sep">·</span>
           <a href="#" onclick="closeLogin();return false">กลับหน้าเว็บ</a>
         </div>
+        <!-- จอแคบ แถบซ้ายถูกซ่อน จึงแสดงลิขสิทธิ์ใต้กล่องเข้าสู่ระบบแทน -->
+        <div class="rdev" id="loginDev2"></div>
 
         <div id="forgotBox" style="display:none;margin-top:16px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--bg-2,#FAF6F8)">
           <b style="font-size:15.8px">ขอให้สำนักงานเขตรีเซ็ตรหัสผ่าน</b>
@@ -4183,6 +4199,10 @@ function applyScope(){
   document.title = eventName()+' · '+districtName();
   $('#utilTitle').textContent = shortName()+' · ปีการศึกษา '+acadYear();
   $('#loginKw').textContent   = shortName();
+  /* ลิขสิทธิ์ผู้พัฒนาบนหน้าเข้าสู่ระบบ — ปี พ.ศ. ตามปีการศึกษาที่ตั้งไว้ จึงไม่ต้องตามแก้ทุกปี */
+  const devHtml = 'พัฒนาระบบโดย <b>ศน.ดวงใจ บุญมีประเสริฐ</b> ศึกษานิเทศก์ '+qq(districtName())
+    + '<br>สงวนลิขสิทธิ์ © '+qq(acadYear())+' · ห้ามทำซ้ำหรือดัดแปลงเพื่อการค้า';
+  ['loginDev','loginDev2'].forEach(id=>{ const el=$('#'+id); if(el) el.innerHTML=devHtml; });
   $('#bTitle').textContent = g? groupName(SCOPE) : 'ศิลปหัตถกรรมนักเรียน ครั้งที่ '+edition();
   $('#bSub').textContent   = g? 'เว็บกลุ่มโรงเรียน · รอบคัดเลือก' : districtName()+' · '+acadYear();
   $('#bMk').innerHTML = g? '🏁' : '<img src="logo-mark74.webp" alt="" onerror="this.remove()">';
