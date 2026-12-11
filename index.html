@@ -9524,6 +9524,59 @@ async function myEntries(force){
   const r=await api('listEntries',{group:entryRound()});
   MYENT=r||[]; MYENT_AT=Date.now(); MYENT_KEY=key; return MYENT;
 }
+let ENTSUM=null;
+/** กดการ์ดสรุป/ชิปกลุ่มสาระ แล้วเปิดดูรายละเอียดจริงในหน้าต่างย่อย */
+function entSumShow(what, cat){
+  if(!ENTSUM) return;
+  const A=ENTSUM.A||{}, list=ENTSUM.list||[];
+  const isSchool=!!(ME&&ME.role==='school');
+  const S=schoolsOf('ALL');
+  const schOf=sm=>{const x=S.find(v=>String(v.smis)===String(sm)); return x? cleanName(x.school_name):String(sm||'');};
+  const catOf=e=>String((A[e.act_id]||{}).category||'อื่น ๆ');
+  const nmOf=e=>String((A[e.act_id]||{}).act_name||e.act_id);
+  const lvOf=e=>String((A[e.act_id]||{}).level||'');
+  const wide=()=>{const bx=document.querySelector('#modal .box'); if(bx) bx.classList.add('wide');};
+
+  if(what==='acts'){
+    const rows=list.filter(e=>!cat||catOf(e)===cat)
+      .sort((x,y)=>catOf(x).localeCompare(catOf(y),'th')||nmOf(x).localeCompare(nmOf(y),'th'));
+    const html=`<div class="hint" style="margin-bottom:8px">${cat? 'กลุ่มสาระ <b>'+qq(cat)+'</b> · ':''}ทั้งหมด ${rows.length} รายการ · กดชื่อรายการเพื่อไปแก้ไขรายชื่อ</div>
+      <div style="max-height:62vh;overflow:auto"><table class="tbl"><thead><tr><th>ที่</th><th>กลุ่มสาระ</th><th>รายการแข่งขัน</th><th>ระดับชั้น</th>${isSchool?'':'<th>โรงเรียน</th>'}<th>นักเรียน</th></tr></thead><tbody>
+      ${rows.map((e,i)=>`<tr><td>${i+1}</td><td>${qq(catOf(e))}</td>
+        <td><a href="javascript:void(0)" onclick="closeModal();goEntryAct('${e.act_id}','${e.entry_id}')"><b>${qq(nmOf(e))}</b></a></td>
+        <td>${qq(lvOf(e))}</td>${isSchool?'':'<td>'+qq(schOf(e.school_smis))+'</td>'}
+        <td>${(e.students||[]).length}</td></tr>`).join('')||'<tr><td colspan="6" class="hint">ยังไม่มีรายการ</td></tr>'}
+      </tbody></table></div>`;
+    openModal('รายการแข่งขันที่สมัครแล้ว', html); $('#mOk').style.display='none'; wide(); return;
+  }
+  if(what==='stu'){
+    const r=[];
+    list.forEach(e=>(e.students||[]).forEach(st=>r.push({e:e, st:st})));
+    r.sort((x,y)=>String(x.st.first_name||'').localeCompare(String(y.st.first_name||''),'th'));
+    const html=`<div class="hint" style="margin-bottom:8px">นักเรียนที่ส่งเข้าแข่งขันทั้งหมด ${r.length} คน</div>
+      <div style="max-height:62vh;overflow:auto"><table class="tbl"><thead><tr><th>ที่</th><th>ชื่อ-สกุล</th><th>ชั้น</th><th>รายการแข่งขัน</th>${isSchool?'':'<th>โรงเรียน</th>'}</tr></thead><tbody>
+      ${r.map((x,i)=>`<tr><td>${i+1}</td>
+        <td>${qq(((x.st.prefix||'')+(x.st.first_name||'')+' '+(x.st.last_name||'')).trim())}</td>
+        <td>${qq(String(x.st.class_level||''))}</td>
+        <td><a href="javascript:void(0)" onclick="closeModal();goEntryAct('${x.e.act_id}','${x.e.entry_id}')">${qq(nmOf(x.e))}</a></td>
+        ${isSchool?'':'<td>'+qq(schOf(x.e.school_smis))+'</td>'}</tr>`).join('')||'<tr><td colspan="5" class="hint">ยังไม่มีนักเรียน</td></tr>'}
+      </tbody></table></div>`;
+    openModal('รายชื่อนักเรียนที่ส่งเข้าแข่งขัน', html); $('#mOk').style.display='none'; wide(); return;
+  }
+  /* กลุ่มสาระ */
+  const tot=ENTSUM.tot||{}, got=ENTSUM.got||{}, cats=(ENTSUM.cats||[]).slice()
+    .sort((x,y)=>(got[y]||0)-(got[x]||0)||x.localeCompare(y,'th'));
+  const html=`<div class="hint" style="margin-bottom:8px">กดชื่อกลุ่มสาระเพื่อดูเฉพาะรายการในกลุ่มสาระนั้น</div>
+    <div style="max-height:62vh;overflow:auto"><table class="tbl"><thead><tr><th>กลุ่มสาระ</th><th>สมัครแล้ว</th><th>รายการทั้งหมด</th><th>ความคืบหน้า</th></tr></thead><tbody>
+    ${cats.map(c=>{const g=got[c]||0, t=tot[c]||0, pc=t? Math.round(g*100/t):0;
+      return `<tr><td>${g? '<a href="javascript:void(0)" onclick="entSumShow(\'acts\',\''+String(c).replace(/'/g,"\\'")+'\')"><b>'+qq(c)+'</b></a>' : qq(c)}</td>
+        <td><b style="color:${g?'var(--ok)':'var(--ink-3)'}">${g}</b></td><td>${t}</td>
+        <td><div style="background:var(--line-2);border-radius:6px;height:9px;min-width:90px">
+          <div style="width:${pc}%;height:9px;border-radius:6px;background:${g?'var(--ok)':'transparent'}"></div></div>
+          <span class="hint">${pc}%</span></td></tr>`;}).join('')}
+    </tbody></table></div>`;
+  openModal('สรุปตามกลุ่มสาระ', html); $('#mOk').style.display='none'; wide();
+}
 /** สรุปจำนวนที่สมัครแยกตามกลุ่มสาระ — เห็นภาพรวมว่าส่งครบหรือยัง */
 function entDrawSummary(list, A){
   const box=$('#entSummary'); if(!box) return;
@@ -9550,18 +9603,23 @@ function entDrawSummary(list, A){
 
   /* สมัครแล้ว — ตัวเลขรวมมาก่อน แล้วค่อยลงรายละเอียดเฉพาะกลุ่มสาระที่สมัครจริง
      กลุ่มสาระที่ยังว่างพับเก็บไว้ ไม่ให้ชิปสีเทาเต็มจอจนหาของจริงไม่เจอ */
-  const stat=(v,l)=>`<div style="flex:1;min-width:120px;background:var(--line-2);border-radius:11px;padding:9px 13px">
-      <div style="font-size:23.3px;font-weight:700;line-height:1.1">${v}</div>
-      <div class="hint" style="margin-top:1px">${l}</div></div>`;
+  /* เก็บข้อมูลไว้ให้การ์ดที่กดแล้วเปิดดูรายละเอียดได้ */
+  ENTSUM={list:(list||[]), A:A, tot:tot, got:got, cats:cats};
+  const stat=(v,l,cls,act,tip)=>`<div class="stat ${cls}" role="button" tabindex="0" style="cursor:pointer;flex:1;min-width:150px"
+      title="${tip}" onclick="${act}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${act}}">
+      <div class="v" style="font-size:25.3px">${v}</div>
+      <div class="l" style="font-weight:500">${l} <span style="opacity:.65">›</span></div></div>`;
   box.innerHTML=
-    `<div class="row" style="gap:9px;flex-wrap:wrap;margin-bottom:10px">
-       ${stat(nAct, 'รายการที่สมัคร <span style="opacity:.7">จาก '+allAct+'</span>')}
-       ${stat(nStu, 'นักเรียน (คน)')}
-       ${stat(done.length+'<span style="font-size:15.3px;font-weight:600;opacity:.6"> / '+cats.length+'</span>', 'กลุ่มสาระที่สมัครแล้ว')}
+    `<div class="row" style="gap:10px;flex-wrap:wrap;margin-bottom:11px;align-items:stretch">
+       ${stat(nAct, 'รายการที่สมัคร <span style="opacity:.7">จาก '+allAct+'</span>', 's1', 'entSumShow(&apos;acts&apos;)', 'ดูรายการแข่งขันที่สมัครไว้ทั้งหมด')}
+       ${stat(nStu, 'นักเรียน (คน)', 's3', 'entSumShow(&apos;stu&apos;)', 'ดูรายชื่อนักเรียนที่ส่งเข้าแข่งขัน')}
+       ${stat(done.length+'<span style="font-size:15.3px;font-weight:600;opacity:.6"> / '+cats.length+'</span>', 'กลุ่มสาระที่สมัครแล้ว', 's2', 'entSumShow(&apos;cat&apos;)', 'ดูว่าสมัครกลุ่มสาระใดไปแล้วบ้าง')}
      </div>
      <div class="row" style="gap:7px;flex-wrap:wrap;align-items:center">
        ${done.sort((x,y)=>(got[y]||0)-(got[x]||0)||x.localeCompare(y,'th'))
-            .map(c=>`<span class="pill ok">${qq(c)} <b>${got[c]}</b><span style="opacity:.6">/${tot[c]}</span></span>`).join('')}
+            .map(c=>`<span class="pill ok" role="button" tabindex="0" style="cursor:pointer" title="ดูรายการในกลุ่มสาระนี้"
+                 onclick="entSumShow('acts','${String(c).replace(/'/g,"\\'")}')"
+                 onkeydown="if(event.key==='Enter'){entSumShow('acts','${String(c).replace(/'/g,"\\'")}')}">${qq(c)} <b>${got[c]}</b><span style="opacity:.6">/${tot[c]}</span></span>`).join('')}
      </div>`
     +(left.length
       ? `<details style="margin-top:8px">
@@ -9620,13 +9678,17 @@ function drawMyEntries(force){
           : ' · '+new Set(list.map(e=>String(e.school_smis))).size+' โรงเรียน · '
             +new Set(list.map(e=>String(e.act_id))).size+' กิจกรรม')
       : '';
-    /* ปุ่มลบมีเฉพาะผู้ดูแลกลุ่ม/เขต — บัญชีโรงเรียนลบเองไม่ได้ (เซิร์ฟเวอร์ปฏิเสธ)
-       จึงไม่ต้องขึ้นปุ่มที่กดแล้วขึ้น error ให้สับสน */
+    /* โรงเรียนลบใบสมัครของตนเองได้เฉพาะตอนที่กลุ่มยังเปิดรับสมัครอยู่
+       ปิดรับแล้วปุ่มจะจางและกดไม่ได้ พร้อมบอกเหตุผล */
+    const regOpen = (SCOPE==='ALL') ? true : regWinOf(SCOPE).open;
+    const canDel = !isSchool || regOpen;
     const cell=e=>`<td>${(e.students||[]).map(x=>qq((x.prefix||'')+x.first_name+' '+x.last_name)).join('<br>')||'—'}</td>
         <td>${(e.coaches||[]).map(x=>qq((x.prefix||'')+x.name)).join('<br>')||'—'}</td>
         <td><span class="pill ${e.status==='ยืนยัน'?'ok':'w'}">${qq(e.status||'')}</span></td>
         <td style="white-space:nowrap"><button class="btn${isSchool?'':' g'} sm" onclick="goEntryAct('${e.act_id}','${e.entry_id}')">✏️ แก้ไขรายชื่อ</button>
-          ${isSchool?'':`<button class="btn g sm" onclick="delEntry('${e.entry_id}')">ลบ</button>`}</td>`;
+          <button class="btn g sm" ${canDel?'':'disabled style="opacity:.45;cursor:not-allowed"'}
+                  title="${canDel?'ลบใบสมัครรายการนี้':'ปิดรับสมัครแล้ว — กรุณาแจ้งผู้ดูแลระบบของกลุ่มโรงเรียน'}"
+                  onclick="delEntry('${e.entry_id}')">🗑️ ลบ</button></td>`;
 
     /* ---- บัญชีโรงเรียน : ไล่ตามรายการที่ตนเองสมัคร ---- */
     if(isSchool){
@@ -9668,7 +9730,7 @@ function drawMyEntries(force){
       if(sh) sh.innerHTML = list.length
         ? '✏️ <b>แก้ชื่อนักเรียนหรือครูผู้ฝึกสอน</b> — กดที่<b>ชื่อรายการ</b>ในตาราง หรือปุ่ม '
           +'<b>“✏️ แก้ไขรายชื่อ”</b> ท้ายแถว แก้แล้วกดบันทึกได้ทันที '
-          +'· ถ้าต้องการ<b>ยกเลิกใบสมัคร</b> กรุณาแจ้งผู้ดูแลระบบของกลุ่มโรงเรียน'
+          +'· ปุ่ม <b>🗑️ ลบ</b> ใช้ยกเลิกใบสมัครได้เอง เฉพาะช่วงที่กลุ่มยังเปิดรับสมัคร'
         : '';
       return;
     }
