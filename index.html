@@ -1362,12 +1362,20 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
     <!-- ---------- ให้คะแนน ---------- -->
     <section class="page" id="p-score">
       <div class="hd"><div><h2>บันทึกคะแนนผลการแข่งขัน</h2></div></div>
-      <div class="row" style="margin-bottom:12px">
-        <select id="scAct" onchange="renderScore()" style="flex:1;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff"></select>
-        <select id="scJudge" onchange="renderScore()" style="padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff"></select>
-        <button class="btn g sm" id="scModeBtn" onclick="scToggleMode()">⇄ สลับวิธีคีย์คะแนน</button>
+      <!-- เลือกกลุ่มสาระ → เลือกรายการ → ทีมจึงจะขึ้นมาให้กรอกคะแนนรวม -->
+      <div class="row" style="margin-bottom:8px">
+        <select id="scCat" onchange="scFillActs();renderScore()"
+                style="flex:1;min-width:230px;max-width:330px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff"></select>
+        <input id="scQ" placeholder="🔎 พิมพ์ชื่อรายการ / รหัส / ระดับชั้น…" oninput="scFillActs();renderScore()"
+               style="flex:1;min-width:220px;padding:9px 13px;border:1px solid var(--line);border-radius:10px">
+        <button class="btn g sm" onclick="scClearFilter()">ล้างตัวกรอง</button>
+      </div>
+      <div class="row" style="margin-bottom:10px">
+        <select id="scAct" onchange="renderScore()" style="flex:1;min-width:250px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff"></select>
+        <select id="scJudge" onchange="renderScore()" style="display:none;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff"></select>
         <button class="btn g sm" onclick="printDoc('scoresheet')">🖨️ ใบให้คะแนนกระดาษ</button>
       </div>
+      <div class="hint" id="scPickHint" style="margin:-4px 0 10px"></div>
       <div id="scLock" style="margin-bottom:12px"></div>
       <div class="card"><div class="cb" style="padding:0;overflow:auto"><table id="scTbl"></table></div></div>
       <div class="row" style="margin-top:12px" id="scBtns">
@@ -9867,7 +9875,8 @@ function fillActSelects(){
     `<optgroup label="${c} (${byCat[c].length})">`+
     byCat[c].map(a=>`<option value="${a.act_id}">${a.act_code||a.act_id} · ${a.act_name} · ${a.level}</option>`).join('')+
     '</optgroup>').join('');
-  ['#entAct','#scAct','#pbAct','#prAct','#prtAct'].forEach(id=>{
+  /* #scAct มีตัวกรองกลุ่มสาระของตัวเอง (scFillActs) จึงไม่เติมจากที่นี่ */
+  ['#entAct','#pbAct','#prAct','#prtAct'].forEach(id=>{
     const e=$(id); if(!e) return;
     const v=e.value;
     /* หน้าลงทะเบียนตั้งต้นต้องยังไม่เลือกรายการใด ไม่อย่างนั้นเปิดหน้ามาจะเจอรายการแรกของลิสต์ค้างอยู่ */
@@ -9875,6 +9884,7 @@ function fillActSelects(){
     if(v) e.value=v;
   });
   /* ช่องเลือกหมวดหมู่ของหน้าลงทะเบียน — เติมรายชื่อกลุ่มสาระพร้อมจำนวนรายการ */
+  try{ scFillCats(); }catch(e){}
   const cs=$('#entCat');
   if(cs){
     const keep=cs.value;
@@ -10478,27 +10488,63 @@ const SC_SUM_JUDGE='SUM', SC_SUM_CRIT='TOTAL';
    จึงตั้งค่าเริ่มต้นเป็น “คะแนนรวมต่อทีม” ทั้งระดับเขตและระดับกลุ่ม
    ใครที่ต้องการเก็บคะแนนแยกรายกรรมการ–รายหัวข้อ สลับเป็นโหมดละเอียดได้
    ระดับเขตใช้คะแนนรวมเสมอ เพราะเขตรับเป็นแบบรายงานสรุปจากคณะกรรมการอยู่แล้ว */
-function scTotalMode(){
-  if(SCOPE==='ALL') return true;
-  try{ return LS.getItem(K.scmode)!=='detail'; }catch(e){ return true; }
+/* ใช้คะแนนรวมต่อทีมอย่างเดียวทุกระดับ — กรรมการให้คะแนนรายหัวข้อในใบกระดาษ
+   แล้วเจ้าหน้าที่คีย์เฉพาะคะแนนรวมเข้าระบบ (ยกเลิกโหมดคีย์แยกรายกรรมการแล้ว) */
+function scTotalMode(){ return true; }
+function scToggleMode(){ /* ยกเลิกการสลับโหมดแล้ว */ }
+/** ช่องเลือกกลุ่มสาระของหน้าบันทึกคะแนน */
+function scFillCats(){
+  const cs=$('#scCat'); if(!cs) return;
+  const A=(actsOf()||[]).filter(a=>String(a.status||'เปิด')!=='ปิด');
+  const n={}; A.forEach(a=>{ const c=a.category||'อื่น ๆ'; n[c]=(n[c]||0)+1; });
+  const keep=cs.value;
+  cs.innerHTML='<option value="">ทุกกลุ่มสาระ ('+A.length+' รายการ)</option>'+
+    Object.keys(n).sort((x,y)=>x.localeCompare(y,'th'))
+      .map(c=>`<option value="${qq(c)}">${qq(c)} (${n[c]})</option>`).join('');
+  if(keep) cs.value=keep;
+  scFillActs();
 }
-function scToggleMode(){
-  if(SCOPE==='ALL') return;
-  try{ LS.setItem(K.scmode, scTotalMode()? 'detail':'total'); }catch(e){}
-  renderScore();
+/** รายการแข่งขันตามกลุ่มสาระและคำค้น — ตั้งต้นยังไม่เลือกรายการใด */
+function scFillActs(){
+  const as=$('#scAct'); if(!as) return;
+  const cat=String((($('#scCat')||{}).value)||'');
+  const q=String((($('#scQ')||{}).value)||'').trim().toLowerCase();
+  const A=(actsOf()||[]).filter(a=>String(a.status||'เปิด')!=='ปิด')
+    .filter(a=>!cat || String(a.category||'อื่น ๆ')===cat)
+    .filter(a=>!q || (String(a.act_code||'')+' '+String(a.act_name||'')+' '+String(a.level||'')).toLowerCase().indexOf(q)>=0)
+    .sort((x,y)=>String(x.act_code||x.act_id).localeCompare(String(y.act_code||y.act_id),'th',{numeric:true}));
+  const keep=as.value;
+  as.innerHTML='<option value="">— ยังไม่ได้เลือกรายการ — เลือกกลุ่มสาระหรือพิมพ์ค้นหาด้านบน —</option>'+
+    A.map(a=>`<option value="${a.act_id}">${qq(a.act_code||a.act_id)} · ${qq(a.act_name||'')} · ${qq(a.level||'')}</option>`).join('');
+  if(keep && [...as.options].some(o=>o.value===keep)) as.value=keep;
+  /* กรองจนเหลือรายการเดียว เลือกให้เลย */
+  else if(A.length===1) as.value=A[0].act_id;
+  const h=$('#scPickHint');
+  if(h) h.innerHTML = (cat||q)? 'พบ <b>'+A.length+'</b> รายการตามตัวกรอง' : '';
+}
+function scClearFilter(){
+  const c=$('#scCat'); if(c) c.value='';
+  const q=$('#scQ'); if(q) q.value='';
+  scFillActs(); renderScore();
 }
 function renderScore(){
   resFillGroups();          /* กล่องนำเข้าผลจาก Excel ย้ายมาอยู่หน้านี้แล้ว */
+  if(!$('#scCat').options.length) scFillCats();
   const actId=$('#scAct').value;
   const act=(DB.activities||[]).find(a=>a.act_id===actId);
-  if(!act) return;
-  const totalMode=scTotalMode();
-  const jsel=$('#scJudge'); if(jsel) jsel.style.display = totalMode? 'none':'';
-  const mb=$('#scModeBtn');
-  if(mb){
-    mb.style.display = SCOPE==='ALL'? 'none':'';
-    mb.textContent = totalMode? '⇄ สลับเป็นคีย์แยกรายกรรมการ' : '⇄ สลับเป็นคีย์คะแนนรวม';
+  const show=(id,on)=>{ const e=$('#'+id); if(e) e.style.display = on? '' : 'none'; };
+  /* ยังไม่ได้เลือกรายการ — ยังไม่ต้องขึ้นตารางทีมและปุ่มบันทึก */
+  if(!actId || !act){
+    const t=$('#scTbl'); if(t) t.innerHTML='<tbody><tr><td style="padding:30px;text-align:center;color:var(--ink-3)">'
+      +'เลือก<b>กลุ่มสาระ</b>แล้วเลือก<b>รายการแข่งขัน</b>ด้านบน ระบบจะแสดงทีมที่สมัครรายการนั้นให้กรอกคะแนนรวม</td></tr></tbody>';
+    ['scBtns','scTotalNote'].forEach(id=>show(id,false));
+    const lk=$('#scLock'); if(lk) lk.innerHTML='';
+    const hh=$('#scHint'); if(hh) hh.textContent='';
+    return;
   }
+  show('scBtns', true);
+  const totalMode=true;
+  const jsel=$('#scJudge'); if(jsel) jsel.style.display='none';
   const nt=$('#scTotalNote');
   if(nt){
     nt.style.display = totalMode? 'flex':'none';
@@ -10506,8 +10552,7 @@ function renderScore(){
       ? '<b>ระดับเขต — กรอกคะแนนรวมของแต่ละทีม</b> ตามแบบรายงานคะแนนที่คณะกรรมการสรุปส่งมา '
         +'ระบบจะคิดเหรียญและจัดอันดับให้อัตโนมัติ · ตรวจทานถูกต้องแล้วกด <b>บันทึกผล</b> แล้วกด <b>ประกาศผล</b>'
       : '<b>กรอกคะแนนรวมของแต่ละทีม</b> จากใบบันทึกคะแนนที่คณะกรรมการตัดสินส่งมา '
-        +'ระบบจะคิดเหรียญและจัดอันดับให้อัตโนมัติ · ใบกระดาษของกรรมการยังเป็นหลักฐานคะแนนรายหัวข้อ ให้เก็บไว้ตามระเบียบ '
-        +'<br>ถ้าต้องการเก็บคะแนนแยกรายกรรมการและรายหัวข้อไว้ในระบบด้วย กดปุ่ม <b>สลับเป็นคีย์แยกรายกรรมการ</b>';
+        +'ระบบจะคิดเหรียญและจัดอันดับให้อัตโนมัติ · ใบกระดาษของกรรมการยังเป็นหลักฐานคะแนนรายหัวข้อ ให้เก็บไว้ตามระเบียบ';
   }
   /* โหมดคะแนนรวมบันทึกชุดเดียว ไม่ต้องมีปุ่มแยก “ออนไลน์ / จากกระดาษ” ให้สับสน */
   const sp=$('#scSavePaper'), so=$('#scSaveOnline');
@@ -12953,13 +12998,13 @@ function printDoc(kind){
      results / resultsheet = ใบสรุปผล DOC.6 → อยู่ที่หน้า “ตรวจทาน & ประกาศผล” */
   if(kind==='results' || kind==='resultsheet'){
     const aid=(($('#scAct')||{}).value)||(($('#pbAct')||{}).value)||'';
-    const sel=$('#pbAct'); if(sel && aid) sel.value=aid;
     go('publish');
-    setTimeout(()=>{ try{ pbPrintDoc6(); }catch(e){} }, 800);
+    setTimeout(()=>{ try{ if(aid) pbPick(aid); pbPrintDoc6(); }catch(e){} }, 900);
     return;
   }
   const srcId = 'scAct';
   const actId = (($('#'+srcId)||{}).value)||'';
+  if(!actId) return alert('กรุณาเลือกรายการแข่งขันก่อนค่ะ');
   const want  = 'judgescore';
   go('print');
   setTimeout(()=>{
