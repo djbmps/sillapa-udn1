@@ -10593,13 +10593,12 @@ function renderPublish(){
     $('#pbWarn').innerHTML = warn.length? `<div class="note w"><span>🔔</span><div><b>คะแนนกรรมการต่างกันมาก ${warn.length} ทีม</b>
       — ต่างกันเกิน ${c.warn_gap} คะแนน ควรให้กรรมการหารือก่อนประกาศผล</div></div>`:'';
     const dist=(SCOPE==='ALL');
-    tbl($('#pbTbl'),dist? ['อันดับ','โรงเรียน','ที่มาคะแนน','—','คะแนนรวม','ผล']
-                        : ['อันดับ','โรงเรียน','กรรมการที่ให้คะแนน','ช่วงห่างคะแนน','คะแนนเฉลี่ย','ผล'],
+    /* ตัดคอลัมน์ “กรรมการที่ให้คะแนน” และ “ช่วงห่างคะแนน” ออก — ส่วนใหญ่เป็น 1 กับ 0 ไม่ได้ใช้ตัดสินใจ
+       ถ้าคะแนนกรรมการต่างกันมากจริง ยังมีกล่องเตือนด้านบนบอกอยู่แล้ว */
+    tbl($('#pbTbl'),['อันดับ','โรงเรียน',dist?'คะแนนรวม':'คะแนนเฉลี่ย','ผล'],
       c.rows.map(r=>{ const s=S.find(x=>String(x.smis)===String(r.school_smis))||{};
         const mp={'ทอง':'m1','เงิน':'m2','ทองแดง':'m3'}[r.medal];
         return `<tr><td><b>${rankWord(r.rank)}</b></td><td><b>${cleanName(s.school_name||r.school_smis)}</b></td>
-          <td class="${dist?'hint':'num'}">${dist?'สรุปจากคณะกรรมการ':r.judges}</td>
-          <td class="num" ${(!dist&&r.spread>c.warn_gap)?'style="color:var(--bad);font-weight:700"':''}>${dist?'':r.spread}</td>
           <td class="num" style="font-weight:700">${r.total.toFixed(2)}</td>
           <td>${mp?`<span class="medal ${mp}">●</span> `:''}<span class="pill ${r.medal==='เข้าร่วม'?'i':'ok'}">${r.medal}</span></td></tr>`;
       }).join(''));
