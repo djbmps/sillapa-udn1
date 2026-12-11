@@ -1332,6 +1332,7 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
         <button class="btn g sm" onclick="drawMyEntries(1)">↻ ตรวจสอบอีกครั้ง</button></div>
         <div class="cb" style="padding-bottom:0">
           <div id="entSummary" style="margin-bottom:10px"></div>
+          <div class="hint" id="entMineHow" style="margin-bottom:10px"></div>
           <label id="entShowAllLbl" style="display:none;gap:8px;align-items:center;font-size:14.8px;cursor:pointer">
             <input type="checkbox" id="entShowAll" onchange="drawMyEntries()" style="width:17px;height:17px">
             แสดง<b>รายการที่ยังไม่ได้สมัคร</b>ด้วย เพื่อตรวจว่าตกหล่นรายการใดหรือไม่</label>
@@ -9560,11 +9561,13 @@ function drawMyEntries(force){
           : ' · '+new Set(list.map(e=>String(e.school_smis))).size+' โรงเรียน · '
             +new Set(list.map(e=>String(e.act_id))).size+' กิจกรรม')
       : '';
+    /* ปุ่มลบมีเฉพาะผู้ดูแลกลุ่ม/เขต — บัญชีโรงเรียนลบเองไม่ได้ (เซิร์ฟเวอร์ปฏิเสธ)
+       จึงไม่ต้องขึ้นปุ่มที่กดแล้วขึ้น error ให้สับสน */
     const cell=e=>`<td>${(e.students||[]).map(x=>qq((x.prefix||'')+x.first_name+' '+x.last_name)).join('<br>')||'—'}</td>
         <td>${(e.coaches||[]).map(x=>qq((x.prefix||'')+x.name)).join('<br>')||'—'}</td>
         <td><span class="pill ${e.status==='ยืนยัน'?'ok':'w'}">${qq(e.status||'')}</span></td>
-        <td style="white-space:nowrap"><button class="btn g sm" onclick="goEntryAct('${e.act_id}','${e.entry_id}')">แก้ไข</button>
-          <button class="btn g sm" onclick="delEntry('${e.entry_id}')">ลบ</button></td>`;
+        <td style="white-space:nowrap"><button class="btn${isSchool?'':' g'} sm" onclick="goEntryAct('${e.act_id}','${e.entry_id}')">✏️ แก้ไขรายชื่อ</button>
+          ${isSchool?'':`<button class="btn g sm" onclick="delEntry('${e.entry_id}')">ลบ</button>`}</td>`;
 
     /* ---- บัญชีโรงเรียน : ไล่ตามรายการที่ตนเองสมัคร ---- */
     if(isSchool){
@@ -9586,8 +9589,12 @@ function drawMyEntries(force){
         if(showAll && a.category!==lastCat){ lastCat=a.category;
           pre=`<tr><td colspan="${head.length}" style="background:var(--line-2);font-weight:700">${qq(a.category||'')}</td></tr>`; }
         n++;
+        /* ชื่อรายการกดแก้ไขได้ด้วย — บางจอตารางกว้างจนคอลัมน์ “จัดการ” หลุดออกนอกจอ
+           ครูจึงมองไม่เห็นปุ่มแก้ไข กดที่ชื่อรายการตรงนี้ได้เลย */
         if(e) return pre+`<tr><td class="num" style="color:var(--ink-3)">${n}</td>
-          <td><b>${qq(a.act_name||e.act_id)}</b></td>
+          <td><b style="cursor:pointer;border-bottom:1px dotted currentColor"
+                 title="กดเพื่อแก้ไขรายชื่อนักเรียนและครูผู้ฝึกสอน"
+                 onclick="goEntryAct('${e.act_id}','${e.entry_id}')">${qq(a.act_name||e.act_id)} ✏️</b></td>
           <td style="white-space:nowrap">${qq(a.level||'')}</td>`+cell(e)+`</tr>`;
         return pre+`<tr style="opacity:.72"><td class="num" style="color:var(--ink-3)">${n}</td>
           <td>${qq(a.act_name||a.act_id)}</td>
@@ -9597,12 +9604,20 @@ function drawMyEntries(force){
       }).join('');
       tbl(box, head, body || `<tr><td colspan="${head.length}" style="padding:24px;text-align:center;color:var(--ink-3)">
         โรงเรียนของท่านยังไม่ได้สมัครรายการใด — เลือกรายการแข่งขันด้านบนแล้วกด “+ เพิ่มผู้สมัคร”</td></tr>`);
+      /* บอกวิธีแก้ชื่อให้ชัด ๆ เพราะครูหลายท่านหาปุ่มไม่เจอ */
+      const sh=$('#entMineHow');
+      if(sh) sh.innerHTML = list.length
+        ? '✏️ <b>แก้ชื่อนักเรียนหรือครูผู้ฝึกสอน</b> — กดที่<b>ชื่อรายการ</b>ในตาราง หรือปุ่ม '
+          +'<b>“✏️ แก้ไขรายชื่อ”</b> ท้ายแถว แก้แล้วกดบันทึกได้ทันที '
+          +'· ถ้าต้องการ<b>ยกเลิกใบสมัคร</b> กรุณาแจ้งผู้ดูแลระบบของกลุ่มโรงเรียน'
+        : '';
       return;
     }
     /* มุมมองกลุ่ม/เขต — เอาแถบสรุปตามกลุ่มสาระออก เหลือเฉพาะตาราง เพราะมี 20 กว่ากลุ่มสาระ
        กินพื้นที่มากและกลุ่มดูภาพรวมได้จากหัวข้อแต่ละกิจกรรมในตารางอยู่แล้ว */
     if($('#entShowAllLbl')) $('#entShowAllLbl').style.display='none';
     if($('#entSummary')) $('#entSummary').innerHTML='';
+    if($('#entMineHow')) $('#entMineHow').innerHTML='';
     /* ---- ผู้ดูแลกลุ่ม/เขต : จัดกลุ่มตามกิจกรรม แล้วไล่รายโรงเรียนในแต่ละกิจกรรม ---- */
     const byAct={}, ord=[];
     list.forEach(e=>{ const k=String(e.act_id);
