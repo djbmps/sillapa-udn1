@@ -1399,12 +1399,18 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
               <input type="checkbox" id="imResPromote" checked style="width:17px;height:17px">
               โอนตัวแทนขึ้นรอบระดับเขตให้เลย</label>
           </div>
-          <div class="row">
+          <div class="row" style="margin-bottom:8px">
             <button class="btn g sm" onclick="resTemplate()">⬇ ดาวน์โหลดแม่แบบผลการแข่งขัน</button>
-            <button class="btn g sm" onclick="document.getElementById('im_res').click()">📤 เลือกไฟล์ผลการแข่งขัน</button>
-            <input type="file" id="im_res" accept=".xlsx,.xls,.csv" style="display:none" onchange="resPickFile(this)">
-            <span class="hint" id="im_resmsg"></span>
           </div>
+          <!-- เลือกไฟล์ → เห็นชื่อไฟล์ในช่อง → กดอัปโหลด → ตรวจทานรายการก่อนยืนยัน -->
+          <div class="row" style="flex-wrap:nowrap;align-items:center">
+            <button class="btn g sm" style="white-space:nowrap" onclick="document.getElementById('im_res').click()">📁 เลือกไฟล์</button>
+            <input type="file" id="im_res" accept=".xlsx,.xls,.csv" style="display:none" onchange="resFilePicked(this)">
+            <input id="im_resname" readonly placeholder="ยังไม่ได้เลือกไฟล์"
+                   style="flex:1;min-width:160px;padding:9px 13px;border:1px solid var(--line);border-radius:10px;background:var(--line-2)">
+            <button class="btn" id="im_resup" style="white-space:nowrap;opacity:.45;cursor:not-allowed" disabled onclick="resUpload()">📤 อัปโหลดไฟล์</button>
+          </div>
+          <div class="hint" id="im_resmsg" style="margin-top:6px"></div>
           <div id="imResPrev" style="margin-top:12px"></div>
         </div></div>
     </section>
@@ -11350,20 +11356,37 @@ function resRows(aoa){
   }
   return out;
 }
-async function resPickFile(input){
-  const f=input.files&&input.files[0]; if(!f) return;
+/** ขั้นที่ 1 — เลือกไฟล์ แล้วโชว์ชื่อไฟล์ในช่อง ยังไม่อ่านข้อมูล */
+let RES_PICK=null;
+function resFilePicked(input){
+  const f=input.files&&input.files[0];
+  const nm=$('#im_resname'), up=$('#im_resup'), msg=$('#im_resmsg');
+  RES_PICK=f||null; RES_FILE=[];
+  const prev=$('#imResPrev'); if(prev) prev.innerHTML='';
+  if(nm) nm.value=f? f.name : '';
+  if(msg) msg.innerHTML = f? 'เลือกไฟล์แล้ว · ขนาด '+Math.max(1,Math.round(f.size/1024))+' KB — กด <b>อัปโหลดไฟล์</b> เพื่อตรวจทานรายการก่อนยืนยัน' : '';
+  if(up){ up.disabled=!f; up.style.opacity=f?'':'.45'; up.style.cursor=f?'':'not-allowed'; }
+}
+/** ขั้นที่ 2 — อ่านไฟล์ที่เลือกไว้ แล้วแสดงรายการให้ตรวจทาน */
+async function resUpload(){
+  const f=RES_PICK; if(!f) return alert('กรุณาเลือกไฟล์ก่อน');
   const msg=$('#im_resmsg');
-  if(SCOPE==='ALL' && !resRound()){ input.value=''; return alert('กรุณาเลือกกลุ่มโรงเรียนที่จะนำเข้าแทนก่อน'); }
+  if(SCOPE==='ALL' && !resRound()) return alert('กรุณาเลือกกลุ่มโรงเรียนที่จะนำเข้าแทนก่อน');
+  const btn=$('#im_resup');
+  const done=btn? btnBusy(btn,'กำลังอ่านไฟล์…') : ()=>{};
   try{
-    if(msg) msg.textContent='กำลังอ่านไฟล์…';
     const XL=await loadXlsx();
     const wb=XL.read(await f.arrayBuffer(),{type:'array'});
     const sh=wb.Sheets['กรอกผล']||wb.Sheets[wb.SheetNames[0]];
     RES_FILE=resRows(XL.utils.sheet_to_json(sh,{header:1,blankrows:false,defval:''}));
-    if(msg) msg.innerHTML=qq(f.name)+' · มีคะแนน <b>'+RES_FILE.length+'</b> ทีม';
+    if(!RES_FILE.length) throw new Error('ไม่พบแถวที่กรอกคะแนนในไฟล์นี้ — ตรวจว่ากรอกช่อง “คะแนน (0-100)” แล้วหรือยัง');
+    if(msg) msg.innerHTML='อ่านไฟล์ <b>'+qq(f.name)+'</b> แล้ว · พบคะแนน <b>'+RES_FILE.length+'</b> ทีม — ตรวจทานด้านล่างแล้วกดยืนยัน';
     await resPreview();
-  }catch(e){ RES_FILE=[]; if(msg) msg.textContent=''; alert(e.message||e); $('#imResPrev').innerHTML=''; }
+  }catch(e){ RES_FILE=[]; if(msg) msg.textContent=''; alert(e.message||e); const b=$('#imResPrev'); if(b) b.innerHTML=''; }
+  done();
 }
+/** เผื่อโค้ดเดิมเรียกชื่อฟังก์ชันนี้ */
+async function resPickFile(input){ resFilePicked(input); }
 async function resPreview(){
   const box=$('#imResPrev'); if(!box) return;
   if(!RES_FILE.length){ box.innerHTML=''; return; }
@@ -11371,36 +11394,71 @@ async function resPreview(){
   let ent=[];
   try{ ent=await api('listEntries',{group:resRound()}); }catch(e){ ent=[]; }
   const have={}; ent.forEach(e=>{ have[e.act_id+'|'+e.school_smis]=1; });
-  const bad=[], acts={};
+  const bad=[], badOf={}, acts={};
   let isNew=0, old=0, reps=0;
   const isRep=v=>/^(y|yes|1|true|✓|✔|x|ใช่|ตัวแทน)$/i.test(String(v||'').trim());
+  const fail=(r,why)=>{ bad.push('แถว '+r.line+': '+why); badOf[r.line]=why; };
   RES_FILE.forEach(r=>{
     const a=A[r.act_id];
-    if(!a){ bad.push('แถว '+r.line+': ไม่พบรหัสรายการ '+(r.act_id||'(ว่าง)')); return; }
-    if(!String(r.school_smis||'').trim()){ bad.push('แถว '+r.line+': ไม่ได้กรอกรหัส SMIS ของโรงเรียน'); return; }
-    if(!isFinite(r.score)||r.score<0||r.score>100){ bad.push('แถว '+r.line+': คะแนนต้องเป็นตัวเลข 0–100'); return; }
+    if(!a){ fail(r,'ไม่พบรหัสรายการ '+(r.act_id||'(ว่าง)')); return; }
+    if(!String(r.school_smis||'').trim()){ fail(r,'ไม่ได้กรอกรหัส SMIS ของโรงเรียน'); return; }
+    if(!isFinite(r.score)||r.score<0||r.score>100){ fail(r,'คะแนนต้องเป็นตัวเลข 0–100'); return; }
     acts[r.act_id]=1;
     if(isRep(r.rep)) reps++;
     if(have[r.act_id+'|'+r.school_smis]) old++;
     else{
-      if(!r.students.length){ bad.push('แถว '+r.line+': ทีมนี้ยังไม่มีใบสมัครในระบบ และไม่ได้กรอกชื่อนักเรียน'); return; }
+      if(!r.students.length){ fail(r,'ทีมนี้ยังไม่มีใบสมัครในระบบ และไม่ได้กรอกชื่อนักเรียน'); return; }
       if(r.students.length<Number(a.team_min)||r.students.length>Number(a.team_max)){
-        bad.push('แถว '+r.line+': '+cleanTxt(a.act_name||'')+' ต้องมีนักเรียน '+a.team_min+'–'+a.team_max+' คน (กรอกมา '+r.students.length+' คน)'); return; }
+        fail(r, cleanTxt(a.act_name||'')+' ต้องมีนักเรียน '+a.team_min+'–'+a.team_max+' คน (กรอกมา '+r.students.length+' คน)'); return; }
       isNew++;
     }
   });
   const ok=RES_FILE.length-bad.length;
+  /* ตารางรายการในไฟล์ — ให้ตรวจทานทีละแถวก่อนยืนยัน แถวที่รูปแบบไม่ผ่านขึ้นสีแดงพร้อมเหตุผล */
+  const S=schoolsOf('ALL');
+  const schName=sm=>{const x=S.find(v=>String(v.smis)===String(sm)); return x? cleanName(x.school_name):String(sm||'');};
+  const rows=RES_FILE.map(r=>{
+    const a=A[r.act_id]||{};
+    const err=badOf[r.line]||'';
+    const sc=Number(r.score);
+    return `<tr style="${err?'background:var(--bad-soft)':''}">
+      <td class="num">${r.line}</td>
+      <td>${qq(a.act_name||r.act_id||'')}<div class="hint">${qq(a.level||'')} · รหัส ${qq(r.act_id||'')}</div></td>
+      <td>${qq(schName(r.school_smis))}<div class="hint">${qq(String(r.school_smis||''))}</div></td>
+      <td class="num">${isFinite(sc)? sc : qq(String(r.score||''))}</td>
+      <td class="num">${(isFinite(sc)&&sc>=0&&sc<=100)? qq(medalOf(sc)) : ''}</td>
+      <td class="num">${isRep(r.rep)? '✔' : ''}</td>
+      <td>${err? '<b style="color:var(--bad)">✖ '+qq(err)+'</b>'
+               : (have[r.act_id+'|'+r.school_smis]? '<span class="pill ok">พร้อมนำเข้า</span>'
+                                                  : '<span class="pill i">พร้อมนำเข้า · สร้างใบสมัครใหม่</span>')}</td></tr>`;
+  }).join('');
+
   box.innerHTML='<div class="note '+(bad.length?'w':'g')+'"><span>'+(bad.length?'⚠️':'✅')+'</span><div>'+
     'พร้อมนำเข้า <b>'+ok+'</b> ทีม ใน '+Object.keys(acts).length+' รายการแข่งขัน · '+
     'ใช้ใบสมัครเดิม '+old+' ทีม · สร้างใบสมัครใหม่ '+isNew+' ทีม'+
+    (bad.length? ' · <b style="color:var(--bad)">รูปแบบไม่ผ่าน '+bad.length+' แถว (จะถูกข้าม)</b>' : '')+
     '<div style="margin-top:4px">ติ๊กเป็น<b>ตัวแทนเข้าเขต</b> '+reps+' ทีม'+
       (($('#imResPromote')||{}).checked? ' — จะโอนขึ้นรอบระดับเขตให้เลย' : ' — <b>ยังไม่โอน</b> เพราะไม่ได้ติ๊กช่องโอนตัวแทน')+'</div>'+
-    (bad.length? '<div class="hint" style="margin-top:6px">ข้ามไป '+bad.length+' แถว:<br>'+
-       bad.slice(0,8).map(qq).join('<br>')+(bad.length>8?'<br>… และอีก '+(bad.length-8)+' แถว':'')+'</div>':'')+
     '<div class="hint" style="margin-top:6px">การนำเข้าจะ<b>เขียนทับผลเดิม</b>ของรายการเหล่านี้ในรอบปัจจุบัน</div>'+
     '</div></div>'+
+    (bad.length? '<div class="note b" style="margin-top:10px"><span>✖</span><div><b>แถวที่รูปแบบไม่ผ่าน '+bad.length+' แถว</b>'+
+       '<div class="hint" style="margin-top:4px;line-height:1.8">'+bad.map(qq).join('<br>')+'</div></div></div>' : '')+
+    '<div class="card" style="margin-top:10px"><div class="ch"><h3>รายการในไฟล์ '+RES_FILE.length+' แถว</h3>'+
+      '<span class="sp"></span><span class="hint">ตรวจทานก่อนยืนยัน</span></div>'+
+      '<div class="cb" style="padding:0;overflow:auto;max-height:46vh"><table>'+
+      '<thead><tr><th>แถว</th><th>รายการแข่งขัน</th><th>โรงเรียน</th><th>คะแนน</th><th>เหรียญ</th><th>ตัวแทน</th><th>สถานะ</th></tr></thead>'+
+      '<tbody>'+rows+'</tbody></table></div></div>'+
     (ok? '<div class="row" style="margin-top:10px"><button class="btn" onclick="resImport()">✅ ยืนยันนำเข้าผล '+ok+' ทีม</button>'+
-         '<button class="btn g" onclick="RES_FILE=[];document.getElementById(\'imResPrev\').innerHTML=\'\';document.getElementById(\'im_resmsg\').textContent=\'\'">ยกเลิก</button></div>':'');
+         '<button class="btn g" onclick="resCancelImport()">ยกเลิก</button></div>'
+       : '<div class="note b" style="margin-top:10px"><span>⚠️</span><div>ไม่มีแถวที่นำเข้าได้ — กรุณาแก้ไขไฟล์แล้วอัปโหลดใหม่</div></div>');
+}
+function resCancelImport(){
+  RES_FILE=[]; RES_PICK=null;
+  const b=$('#imResPrev'); if(b) b.innerHTML='';
+  const m=$('#im_resmsg'); if(m) m.textContent='';
+  const n=$('#im_resname'); if(n) n.value='';
+  const f=$('#im_res'); if(f) f.value='';
+  const up=$('#im_resup'); if(up){ up.disabled=true; up.style.opacity='.45'; up.style.cursor='not-allowed'; }
 }
 async function resImport(){
   if(!RES_FILE.length) return;
@@ -11409,7 +11467,7 @@ async function resImport(){
   try{
     const r=await api('importGroupResults',{group: resRound(), rows:RES_FILE,
       promote: (($('#imResPromote')||{}).checked? 'Y':'N')});
-    RES_FILE=[]; $('#imResPrev').innerHTML=''; $('#im_resmsg').textContent='';
+    resCancelImport();
     /* กล่องนำเข้าอยู่หน้าบันทึกคะแนนแล้ว — รีเฟรชหน้าที่กำลังเปิดอยู่จริง */
     try{ if(PAGE==='publish') renderPubBrowse(); else await renderScore(); }catch(e){}
     await refreshPublicViews();
