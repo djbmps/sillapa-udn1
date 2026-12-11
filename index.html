@@ -234,6 +234,9 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#151210,#4A1F0C
 .screen.on{display:flex}
 .esc{position:fixed;bottom:16px;right:20px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);color:#fff;padding:6px 13px;border-radius:999px;font-size:13.8px;z-index:260}
 .lbr{display:grid;grid-template-columns:54px 1fr 88px 88px 88px 100px;align-items:center;gap:10px;padding:13px 17px;border-radius:12px;background:#171310;margin-bottom:8px;font-size:19.3px}
+/* ตารางเหรียญบนจอฉาย — เพิ่มคอลัมน์อันดับที่ได้ (ชนะเลิศ / รองฯ1 / รองฯ2) */
+.lbr.lbm{grid-template-columns:54px minmax(170px,1fr) 96px 80px 80px 84px 84px 96px 88px}
+.lbr .wc{color:#F0C863}
 .lbr .rk{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-weight:700;background:#2A2118;font-size:17.3px}
 .lbr.t1 .rk{background:linear-gradient(140deg,#E5BC59,#B98A22);color:#231A05}
 .lbr.t2 .rk{background:linear-gradient(140deg,#C4CDD8,#8B96A4);color:#1C2430}
@@ -12934,11 +12937,16 @@ function openScreen(k){
   if(k==='live'){
     $('#liveSub').textContent=(SCOPE==='ALL'?'สพป.อุดรธานี เขต 1':groupName(SCOPE))+' · ปีการศึกษา 2569';
     api('publicResults',{group:entryRound()}).then(r=>{
-      const head=`<div class="lbr hd"><span>อันดับ</span><span>โรงเรียน</span>
+      /* รวมจำนวนรางวัลชนะเลิศ/รองชนะเลิศจากผลที่ประกาศ แล้วค่อยขึ้นจอ
+         จอใหญ่ต้องเห็นทั้ง “อันดับที่ได้” และ “จำนวนเหรียญ” ในแถวเดียว */
+      const mt=medalTally(r);
+      const head=`<div class="lbr lbm hd"><span>อันดับ</span><span>โรงเรียน</span>
+         <span class="c">🏆 ชนะเลิศ</span><span class="c">รองฯ 1</span><span class="c">รองฯ 2</span>
          <span class="c gc">🥇 ทอง</span><span class="c sc">🥈 เงิน</span><span class="c bc">🥉 ทองแดง</span>
          <span class="c">รวม</span></div>`;
-      $('#liveBoard').innerHTML = r.medals.length? head + r.medals.slice(0,12).map((m,i)=>
-        `<div class="lbr ${i<3?'t'+(i+1):''}"><span class="rk">${i+1}</span><span>${cleanTxt(m.school)}</span>
+      $('#liveBoard').innerHTML = mt.length? head + mt.slice(0,12).map((m,i)=>
+        `<div class="lbr lbm ${i<3?'t'+(i+1):''}"><span class="rk">${i+1}</span><span>${cleanTxt(m.school)}</span>
+         <span class="c wc">${m.w1}</span><span class="c">${m.w2}</span><span class="c">${m.w3}</span>
          <span class="c gc">${m.g}</span><span class="c sc">${m.s}</span><span class="c bc">${m.b}</span>
          <span class="c">${m.g+m.s+m.b}</span></div>`).join('')
         : `<div style="padding:70px;text-align:center;color:#8D7C6D"><div style="font-size:45.3px">🏅</div>
