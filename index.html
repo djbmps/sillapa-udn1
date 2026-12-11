@@ -1369,7 +1369,7 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
         <button class="btn g" id="scSaveOnline" onclick="saveScores('online')">💾 บันทึกผล</button>
         <button class="btn" id="scPublishBtn" onclick="publishFromScore()">📣 ประกาศผล</button>
         <button class="btn g" id="scPrintBtn" style="display:none" onclick="printDoc('results')">🖨️ พิมพ์ผลการจัดอันดับ</button>
-        <button class="btn d" id="scEditBtn" style="display:none" onclick="reopenResults()">🔓 แก้ไขผลที่ประกาศแล้ว</button>
+        <button class="btn d" id="scEditBtn" style="display:none" onclick="reopenResults('sc')">🔓 ยกเลิกประกาศผล</button>
       </div>
     </section>
 
@@ -1380,6 +1380,8 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
       <div class="row" style="margin-bottom:12px">
         <select id="pbAct" onchange="renderPublish()" style="flex:1;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff"></select>
         <button class="btn g sm" onclick="pbPrintDoc6()">🖨️ ใบสรุปผล (DOC.6)</button>
+        <!-- ประกาศผลไปแล้วแต่พบข้อมูลผิด — ถอนผลออกจากหน้าเว็บแล้วแก้คะแนนใหม่ได้ที่ปุ่มนี้ -->
+        <button class="btn d" id="pbUndoBtn" style="display:none" onclick="reopenResults('pb')">🔓 ยกเลิกประกาศผล</button>
         <button class="btn" id="pbBtn" onclick="publishAct()">ประกาศผลรายการนี้</button>
       </div>
       <div id="pbWarn"></div>
@@ -10517,17 +10519,19 @@ async function publishFromScore(){
 }
 
 /** แก้ไขผลที่ประกาศไปแล้ว — ต้องใส่รหัสผ่านผู้ดูแลที่มีอำนาจในรอบนั้น */
-function reopenResults(){
+function reopenResults(from){
   if(!ME) return alert('กรุณาเข้าสู่ระบบก่อน');
-  const actId=$('#scAct').value;
+  /* เรียกได้ทั้งจากหน้าบันทึกคะแนน (scAct) และหน้าตรวจทาน & ประกาศผล (pbAct) */
+  const actId = (from==='pb') ? (($('#pbAct')||{}).value||'') : (($('#scAct')||{}).value||'');
   if(!actId) return alert('ยังไม่ได้เลือกรายการแข่งขัน');
   const act=(DB.activities||[]).find(a=>a.act_id===actId)||{};
   const dist=(SCOPE==='ALL');
-  openModal('แก้ไขผลที่ประกาศแล้ว',
+  openModal('ยกเลิกประกาศผลการแข่งขัน',
     `<div class="note w" style="margin-bottom:10px"><span>⚠️</span><div>
        <b>${qq(act.act_name||'')}</b> ${qq(act.level||'')}<br>
-       ผลรายการนี้จะถูก<b>ถอนออกจากหน้าเว็บสาธารณะ</b> และปลดล็อกให้แก้คะแนนได้
-       · แก้เสร็จต้องกด “ประกาศผล” ใหม่อีกครั้ง</div></div>
+       ผลรายการนี้จะถูก<b>ถอนออกจากหน้าเว็บสาธารณะ ตารางเหรียญ และเกียรติบัตร</b>
+       และปลดล็อกให้แก้คะแนนได้ · แก้เสร็จต้องกด “ประกาศผล” ใหม่อีกครั้ง
+       <div class="hint" style="margin-top:4px">ระบบบันทึกชื่อผู้ถอนและเหตุผลไว้ตรวจสอบย้อนหลัง</div></div></div>
      
      <div class="grid g2">
        <div class="fld"><label>ชื่อผู้ใช้</label><input id="rp_user" autocomplete="off"></div>
@@ -10539,7 +10543,7 @@ function reopenResults(){
         auth_user:$('#rp_user').value.trim(), auth_pass:$('#rp_pass').value,
         reason:$('#rp_why').value.trim()});
       await reloadBoot();
-      await renderScore();
+      if(from==='pb') renderPublish(); else await renderScore();
       await refreshPublicViews();
       alert('ถอนผลออกจากหน้าเว็บแล้ว '+(r.withdrawn||0)+' ทีม — แก้คะแนนได้เลย\n\n'+
         'แก้เสร็จอย่าลืมกด “ประกาศผล” อีกครั้ง');
@@ -10570,7 +10574,12 @@ function renderPublish(){
   pbCloseDoc6();
   const actId=$('#pbAct').value; if(!actId) return;
   scLoadLock(actId,'pbLock').then(()=>{
-    const b=$('#pbBtn'); if(!b) return;
+    const b=$('#pbBtn');
+    const pub=Number((SCLOCK||{}).published||0)>0;
+    /* ประกาศผลแล้ว — ซ่อนปุ่มประกาศซ้ำ แล้วโชว์ปุ่มถอนประกาศผลแทน */
+    const u=$('#pbUndoBtn'); if(u) u.style.display = pub? '' : 'none';
+    if(!b) return;
+    b.style.display = pub? 'none' : '';
     const ok=!!(SCLOCK&&SCLOCK.locked);
     b.disabled=!ok; b.style.opacity=ok?'':'.45'; b.style.cursor=ok?'':'not-allowed';
     b.title = ok? '' : 'ต้องยืนยันคะแนนที่หน้า “ให้คะแนน” ก่อน';
