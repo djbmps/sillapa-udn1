@@ -4201,7 +4201,7 @@ function applyScope(){
   $('#loginKw').textContent   = shortName();
   /* ลิขสิทธิ์ผู้พัฒนาบนหน้าเข้าสู่ระบบ — ปี พ.ศ. ตามปีการศึกษาที่ตั้งไว้ จึงไม่ต้องตามแก้ทุกปี */
   const devHtml = 'พัฒนาระบบโดย <b>ศน.ดวงใจ บุญมีประเสริฐ</b> ศึกษานิเทศก์ '+qq(districtName())
-    + '<br>สงวนลิขสิทธิ์ © '+qq(acadYear())+' · ห้ามทำซ้ำหรือดัดแปลงเพื่อการค้า';
+    + '<br>Copyright © '+new Date().getFullYear()+' · สงวนลิขสิทธิ์';
   ['loginDev','loginDev2'].forEach(id=>{ const el=$('#'+id); if(el) el.innerHTML=devHtml; });
   $('#bTitle').textContent = g? groupName(SCOPE) : 'ศิลปหัตถกรรมนักเรียน ครั้งที่ '+edition();
   $('#bSub').textContent   = g? 'เว็บกลุ่มโรงเรียน · รอบคัดเลือก' : districtName()+' · '+acadYear();
