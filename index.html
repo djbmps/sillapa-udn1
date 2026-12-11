@@ -9807,7 +9807,9 @@ function editEntry(id){
      <select style="width:104px;${selCss}" data-cp><option value="">คำนำหน้า</option>${optList(OPT_PREFIX_ADULT, v.prefix)}</select>
      <input placeholder="ชื่อ-สกุล ครูผู้ฝึกสอนคนที่ ${i+1}" value="${esc(v.name)}" style="flex:1;min-width:150px;${inpCss}" data-cn>
      <select style="width:190px;${selCss}" data-cs>${optList(OPT_COACH_POS.indexOf(posFull)>=0?OPT_COACH_POS:OPT_COACH_POS.concat([posFull]), posFull)}</select></div>`;}).join('');
-  openModal('สมัครแข่งขัน — '+act.act_name,
+  /* หัวกล่องต้องบอกระดับชั้นด้วย — หลายรายการชื่อเดียวกันแต่คนละระดับชั้น
+     ถ้าเห็นแต่ชื่อรายการ ครูอาจกรอกผิดระดับโดยไม่รู้ตัว */
+  openModal('สมัครแข่งขัน — '+act.act_name+(act.level? ' · ระดับชั้น '+act.level : ''),
     (isSchool
       ? `<div class="fld"><label>โรงเรียน</label>
           <div style="padding:10px 13px;border:1px solid var(--line);border-radius:10px;
