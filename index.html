@@ -6125,9 +6125,17 @@ function renderSubsPublic(){
     $('#subPubStat').innerHTML=`<div class="grid g4">
       ${[['คำขอทั้งหมด',c.total||0],['อนุมัติแล้ว',c.approved||0],
          ['รอพิจารณา',c.waiting||0],['ไม่อนุมัติ',c.rejected||0]]
-        .map((x,i)=>`<div class="stat s${i+1}"><div class="l">${x[0]}</div><div class="v">${x[1]}</div></div>`).join('')}</div>
+        .map((x,i)=>statCard([x[0],x[1],'',"subStatGo()",
+          (ME&&(ME.role==='district_admin'||ME.role==='group_admin'))
+            ? 'ไปหน้าจัดการคำขอเปลี่ยนตัว' : 'ตรวจสอบคำขอด้วยเลขที่คำขอ'],i)).join('')}</div>
       `;
   }).catch(e=>{ $('#subPubStat').innerHTML='<span class="hint">'+e.message+'</span>'; });
+}
+/** กดการ์ดสรุปคำขอเปลี่ยนตัว — ผู้ดูแลไปหน้าจัดการ ผู้ชมทั่วไปไปช่องตรวจสอบเลขที่คำขอ */
+function subStatGo(){
+  if(ME && (ME.role==='district_admin'||ME.role==='group_admin')) return go('submgr');
+  statJump('subFind');
+  const el=$('#subFind'); if(el) setTimeout(()=>el.focus(), 500);
 }
 /** ตรวจสอบคำขอจากเลขที่ — ใช้ได้ทั้งหน้าเว็บและสแกน QR หน้างาน */
 async function subLookup(){
@@ -8447,16 +8455,19 @@ function renderPage(p){
 function renderHome(){
   drawCountdown(); drawQuick();
   const S=schoolsOf(SCOPE), A=actsOf();
+  const nStu=S.reduce((a,b)=>a+Number(b.n_total||0),0).toLocaleString();
+  const nExp=S.filter(x=>x.is_expansion==='Y').length;
+  const actSub='เปิดแข่ง '+A.filter(a=>a.status==='เปิด').length+' รายการ';
   const stats = SCOPE==='ALL'
-    ? [['โรงเรียนในเขต',S.length,'4 อำเภอ · 20 กลุ่ม'],
-       ['นักเรียนทั้งหมด',S.reduce((a,b)=>a+Number(b.n_total||0),0).toLocaleString(),'ข้อมูล DMC '+DMC_ASOF],
-       ['โรงเรียนขยายโอกาส',S.filter(x=>x.is_expansion==='Y').length,'ลงรายการ ม.1-3 ได้'],
-       ['รายการแข่งขัน',A.length,'เปิดแข่ง '+A.filter(a=>a.status==='เปิด').length+' รายการ']]
-    : [['โรงเรียนสมาชิก',S.length,groupName(SCOPE)],
-       ['นักเรียนในกลุ่ม',S.reduce((a,b)=>a+Number(b.n_total||0),0).toLocaleString(),'ข้อมูล DMC '+DMC_ASOF],
-       ['โรงเรียนขยายโอกาส',S.filter(x=>x.is_expansion==='Y').length,'ลงรายการ ม.1-3 ได้'],
-       ['รายการแข่งขัน',A.length,'เปิดแข่ง '+A.filter(a=>a.status==='เปิด').length+' รายการ']];
-  $('#homeStats').innerHTML=stats.map((s,i)=>`<div class="stat s${(i%4)+1}"><div class="l">${s[0]}</div><div class="v">${s[1]}</div><div class="s">${s[2]}</div></div>`).join('');
+    ? [['โรงเรียนในเขต',S.length,'4 อำเภอ · 20 กลุ่ม',"go('gsites')",'ดูกลุ่มโรงเรียนทั้ง 20 กลุ่ม'],
+       ['นักเรียนทั้งหมด',nStu,'ข้อมูล DMC '+DMC_ASOF,"goEntrants('school')",'ดูรายชื่อแยกตามโรงเรียน'],
+       ['โรงเรียนขยายโอกาส',nExp,'ลงรายการ ม.1-3 ได้',"go('gsites')",'ดูกลุ่มโรงเรียนทั้ง 20 กลุ่ม'],
+       ['รายการแข่งขัน',A.length,actSub,"go('acts')",'ดูรายการแข่งขันทั้งหมด']]
+    : [['โรงเรียนสมาชิก',S.length,groupName(SCOPE),"statJump('homeGroups')",'ดูรายชื่อโรงเรียนในกลุ่ม'],
+       ['นักเรียนในกลุ่ม',nStu,'ข้อมูล DMC '+DMC_ASOF,"statJump('homeGroups')",'ดูรายชื่อโรงเรียนในกลุ่ม'],
+       ['โรงเรียนขยายโอกาส',nExp,'ลงรายการ ม.1-3 ได้',"statJump('homeGroups')",'ดูรายชื่อโรงเรียนในกลุ่ม'],
+       ['รายการแข่งขัน',A.length,actSub,"go('acts')",'ดูรายการแข่งขันทั้งหมด']];
+  $('#homeStats').innerHTML=stats.map(statCard).join('');
   /* เว็บระดับเขตไม่ต้องมีตารางกลุ่มโรงเรียนในหน้าแรก — ใช้ปุ่ม “เข้าเว็บกลุ่มโรงเรียน” บนแถบบนแทน
      ส่วนเว็บของกลุ่มยังแสดง “โรงเรียนสมาชิก” ไว้เหมือนเดิม */
   const gcard=$('#homeGroupCard'), grid2=$('#homeGrid2'), hideG = (SCOPE==='ALL');
@@ -8882,6 +8893,30 @@ function renderGroups(){
   fillGProg();
 }
 
+/** การ์ดตัวเลขบนแดชบอร์ด — กดได้ถ้าส่งคำสั่ง act มาด้วย
+ *  s = [ป้าย, ตัวเลข, คำอธิบายใต้ตัวเลข, คำสั่งเมื่อกด, ข้อความช่วยเหลือ] */
+function statCard(s, i){
+  const [l,v,sub,act,tip]=s;
+  if(!act) return `<div class="stat s${(i%4)+1}"><div class="l">${l}</div>
+    <div class="v">${v}</div><div class="s">${sub||''}</div></div>`;
+  const a=String(act).replace(/"/g,'&quot;');
+  return `<div class="stat s${(i%4)+1}" role="button" tabindex="0" style="cursor:pointer"
+     title="${(tip||'กดเพื่อดูรายละเอียด').replace(/"/g,'&quot;')}"
+     onclick="${a}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${a}}">
+    <div class="l">${l}</div><div class="v">${v}</div>
+    <div class="s">${sub||''} <span style="opacity:.75">›</span></div></div>`;
+}
+/** เลื่อนไปยังตารางในหน้าเดียวกัน แล้วเน้นให้เห็นสักครู่ */
+function statJump(id){
+  const el=document.getElementById(id); if(!el) return;
+  const box=el.closest('.card')||el;
+  box.scrollIntoView({behavior:'smooth', block:'center'});
+  box.style.transition='box-shadow .25s';
+  box.style.boxShadow='0 0 0 3px var(--pri)';
+  setTimeout(()=>{ box.style.boxShadow=''; }, 1400);
+}
+/** ไปหน้าผู้เข้าแข่งขัน แล้วสลับมุมมองให้ตรงกับการ์ดที่กด */
+function goEntrants(view){ go('entrants'); setTimeout(()=>{ try{ enView(view); }catch(e){} }, 400); }
 function renderDash(){
   const A=actsOf();
   Promise.all([api('entryStats',{group:entryRound()}), api('publicResults',{group:entryRound()})])
@@ -8889,12 +8924,16 @@ function renderDash(){
     const pubActs=new Set(pub.results.map(r=>r.act_id));
     $('#dashSub').textContent=SCOPE==='ALL'?'ระดับเขต':groupName(SCOPE);
     $('#dashStats').innerHTML=[
-      ['รายการที่เปิดแข่ง',A.filter(a=>a.status==='เปิด').length,'จากทั้งหมด '+A.length],
+      ['รายการที่เปิดแข่ง',A.filter(a=>a.status==='เปิด').length,'จากทั้งหมด '+A.length,
+        "statJump('dashTbl')",'ดูรายการแข่งขันทั้งหมดในตารางด้านล่าง'],
       [SCOPE==='ALL'?'ทีมตัวแทนเข้าเขต':'ทีมที่สมัครแล้ว',ent.teams,
-        'นักเรียน '+ent.students+' คน'],
-      ['ประกาศผลแล้ว',pubActs.size,'จาก '+A.length+' รายการ'],
-      ['โรงเรียนที่ส่งเข้าแข่ง',ent.schools,'']
-    ].map((s,i)=>`<div class="stat s${(i%4)+1}"><div class="l">${s[0]}</div><div class="v">${s[1]}</div><div class="s">${s[2]}</div></div>`).join('');
+        'นักเรียน '+ent.students+' คน',
+        "go('entries')",'ดูว่ามีทีมใดสมัครบ้าง'],
+      ['ประกาศผลแล้ว',pubActs.size,'จาก '+A.length+' รายการ',
+        "go('publish')",'ดูผลการแข่งขันที่ประกาศแล้ว'],
+      ['โรงเรียนที่ส่งเข้าแข่ง',ent.schools,'',
+        "goEntrants('school')",'ดูรายชื่อแยกตามโรงเรียน']
+    ].map(statCard).join('');
     tbl($('#dashTbl'),['รายการแข่งขัน','ระดับชั้น','ทีมที่สมัคร','เกณฑ์','สถานะ'],
       A.map(a=>{ const n=(ent.byAct||{})[a.act_id]||0;
         const nc=critCount(a.act_id);
@@ -10614,9 +10653,11 @@ function drawRegionStat(){
       +'รายชื่อจะขึ้นเองเมื่อแข่งขันและประกาศผลรอบระดับเขตแล้ว '
       +'<span class="hint">เกณฑ์: ชนะเลิศอันดับ 1 และได้เหรียญทอง</span></div></div>';
   box.innerHTML='<div class="grid g4">'+
-    [['ทีมตัวแทนเข้าภาค',gold],['โรงเรียนที่เป็นตัวแทน',schools],
-     ['ประกาศผลแล้ว',done+' / '+acts],['รอแข่ง/รอประกาศผล',Math.max(0,acts-done)]]
-    .map((x,i)=>`<div class="stat s${i+1}"><div class="l">${x[0]}</div><div class="v">${x[1]}</div></div>`).join('')+'</div>';
+    [['ทีมตัวแทนเข้าภาค',gold,'',"statJump('prRegion')",'ดูรายชื่อตัวแทนเข้าภาคด้านล่าง'],
+     ['โรงเรียนที่เป็นตัวแทน',schools,'',"statJump('prRegion')",'ดูรายชื่อตัวแทนเข้าภาคด้านล่าง'],
+     ['ประกาศผลแล้ว',done+' / '+acts,'',"go('publish')",'ไปหน้าตรวจทาน & ประกาศผล'],
+     ['รอแข่ง/รอประกาศผล',Math.max(0,acts-done),'',"go('publish')",'ไปหน้าตรวจทาน & ประกาศผล']]
+    .map(statCard).join('')+'</div>';
 }
 function drawRegionReps(){
   const t=$('#prRegion'); if(!t) return;
