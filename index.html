@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#6E0030">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
   /* ชุดสีหลัก — ถอดสีจากโลโก้ SILLAPA 74 UDON1 (ไวน์ #A00040 · ชมพูสด #F82068) */
@@ -29,7 +29,9 @@
 body[data-scope="group"]{--pri:#9C3A12;--pri-2:#7E2E0C;--pri-soft:#F8EBE3}
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
-body{font-family:'IBM Plex Sans Thai','Sarabun',system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:16.3px;line-height:1.6;-webkit-font-smoothing:antialiased}
+/* ฟอนต์หลักของทั้งระบบ — Sarabun เป็นฟอนต์ "มีหัว" อ่านง่ายกว่าแบบไม่มีหัว
+   และเป็นฟอนต์มาตรฐานของหน่วยงานราชการไทย ใช้ได้ฟรีไม่ติดลิขสิทธิ์ */
+body{font-family:'Sarabun','IBM Plex Sans Thai',system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:16.8px;line-height:1.62;-webkit-font-smoothing:antialiased}
 a{color:inherit;text-decoration:none}
 button,input,select,textarea{font-family:inherit;font-size:inherit}
 button{cursor:pointer;border:0;background:none;color:inherit}
@@ -431,7 +433,7 @@ body[data-view="admin"] .utilbar{display:none}
 .cardsheet{display:grid;grid-template-columns:105mm 105mm;grid-auto-rows:148mm;width:210mm;
   margin:0 auto 14px;background:#fff;box-shadow:var(--sh);border:1px solid var(--line)}
 .idc{position:relative;width:105mm;height:148mm;overflow:hidden;background:#fff center/cover no-repeat;
-  font-family:'IBM Plex Sans Thai',sans-serif;color:#17120C;border:1px dashed #D8CFC6}
+  font-family:'Sarabun',sans-serif;color:#17120C;border:1px dashed #D8CFC6}
 .idc.noimg{background:linear-gradient(170deg,#FFF7EE 0%,#FDEBDA 55%,#F6D9BE 100%)}
 /* เว้นขอบบน 13 มม. ไว้เจาะรูร้อยสายห้อยบัตร แถบสีและข้อความจึงเริ่มต่ำลงมา
    แถบสีสูงตามข้อความเอง แต่ไม่เกิน 22 มม. จะได้ไม่ไปทับรูปถ่าย */
@@ -6789,11 +6791,11 @@ async function printAccounts(){
     if(!w) return alert('เบราว์เซอร์บล็อกหน้าต่างพิมพ์ — กรุณาอนุญาต popup แล้วลองใหม่');
     w.document.write(`<!doctype html><meta charset="utf-8">
       <title>บัญชีผู้ใช้และรหัสผ่าน · ${cleanTxt(where)}</title>
-      <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
+      <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
       <style>
         *{box-sizing:border-box}
         @page{size:A4 portrait;margin:10mm 9mm}
-        body{font-family:"IBM Plex Sans Thai",sans-serif;margin:0;padding:0;color:#1a1a1a}
+        body{font-family:"Sarabun",sans-serif;margin:0;padding:0;color:#1a1a1a}
         /* หน้าละ 6 โรงเรียน — 2 คอลัมน์ × 3 แถว ขนาดเท่ากันทุกใบ ตัดตามเส้นประได้พอดี */
         .pg{page-break-after:always;break-after:page}
         .pg:last-child{page-break-after:auto;break-after:auto}
@@ -11800,7 +11802,7 @@ function printPanel(id){
   const w=window.open('','_blank','width=900,height=700'); if(!w) return alert('เบราว์เซอร์บล็อกหน้าต่างพิมพ์');
   const css=[...document.querySelectorAll('style')].map(x=>x.textContent).join('\n');
   w.document.write('<!doctype html><meta charset="utf-8"><title>ผลการแข่งขัน</title><style>'+css+
-    'body{background:#fff;padding:24px;font-family:"IBM Plex Sans Thai",sans-serif}</style>'+el.outerHTML);
+    'body{background:#fff;padding:24px;font-family:"Sarabun",sans-serif}</style>'+el.outerHTML);
   w.document.close(); setTimeout(()=>{ w.focus(); w.print(); }, 400);
 }
 function renderMedals(){
