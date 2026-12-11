@@ -2468,8 +2468,10 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
                   <div style="width:120px">
                     <label style="display:block;font-size:13.8px;font-weight:600;margin-bottom:4px">สีตัวอักษร</label>
                     <input id="t_color" type="color" oninput="certPreview()" style="width:100%;height:38px;padding:3px"></div>
-                  <div style="align-self:flex-end">
-                    <button class="btn g sm" onclick="certFontReset()">↺ คืนค่ามาตรฐาน</button></div>
+                  <div style="align-self:flex-end;display:flex;gap:8px">
+                    <button class="btn g sm" onclick="certFontReset()">↺ คืนค่ามาตรฐาน</button>
+                    <button class="btn g sm" onclick="certLayoutStd()"
+                      title="จัดลำดับบรรทัดเป็นรูปแบบมาตรฐานเดียวกันทั้ง 4 ประเภท">⇅ จัดรูปแบบเดียวกันทุกประเภท</button></div>
                 </div>
                 <div class="hint" style="margin-bottom:8px">ฟอนต์ไทยที่ใช้ได้ฟรีทุกแบบ ไม่ต้องติดตั้งในเครื่อง
                   · ขนาดเป็นพอยต์ · ตำแหน่งคือระยะจากขอบบนของกระดาษ คิดเป็นร้อยละของความสูง</div>
@@ -7403,6 +7405,26 @@ function certFontReset(){
   set('t_yi',CERT_Y_DEF.intro); set('t_yn',CERT_Y_DEF.name); set('t_yd',CERT_Y_DEF.detail);
   set('t_yo',CERT_Y_DEF.org);   set('t_yt',CERT_Y_DEF.date);
   certPreview();
+}
+/** จัดลำดับบรรทัดเป็นรูปแบบมาตรฐาน แล้วใช้กับเกียรติบัตรทั้ง 4 ประเภทในคลิกเดียว
+ *  ลำดับ: ข้อความนำ → ชื่อ-สกุล → โรงเรียน/หน่วยงาน → รางวัล/รายละเอียด → วันที่ → ผู้ลงนาม */
+async function certLayoutStd(){
+  if(!ME) return alert('กรุณาเข้าสู่ระบบก่อน');
+  if(!confirm('จัดรูปแบบเกียรติบัตรทั้ง 4 ประเภทให้เหมือนกัน\n\n'
+    +'ลำดับบรรทัด\n  1) ข้อความนำ\n  2) ชื่อ-สกุล\n  3) โรงเรียน / หน่วยงาน\n  4) รางวัล / รายละเอียด\n  5) วันที่\n  6) ผู้ลงนาม\n\n'
+    +'ใช้แบบตัวอักษร ขนาด สี พื้นหลัง ข้อความนำ บรรทัดวันที่ และผู้ลงนาม ของแท็บนี้กับทุกประเภท\n'
+    +'ข้อความ “บรรทัดรายละเอียด” และ “หน่วยงาน/โรงเรียน” ของแต่ละประเภทไม่ถูกแก้')) return;
+  const set=(id,v)=>{ const e=$('#'+id); if(e) e.value=v; };
+  set('t_yi',CERT_Y_DEF.intro); set('t_yn',CERT_Y_DEF.name);
+  set('t_yo',CERT_Y_DEF.org);   set('t_yd',CERT_Y_DEF.detail); set('t_yt',CERT_Y_DEF.date);
+  certPreview();
+  try{
+    const r=await api('applyCertStyleAll',{template:tplFromForm(), scope:SCOPE});
+    CERTCFG=await api('certConfig',{scope:SCOPE});
+    loadTpl();
+    alert('จัดรูปแบบให้เหมือนกันครบ '+((r.applied||[]).length)+' ประเภทแล้ว'+
+      ((r.created&&r.created.length)? '\n(สร้างเทมเพลตใหม่ให้ '+r.created.length+' ประเภทที่ยังไม่เคยตั้งค่า)':''));
+  }catch(e){ alert(e.message||e); }
 }
 /** รูปแบบตัวอักษรของเทมเพลต — เติมค่ามาตรฐานให้เทมเพลตเก่าที่ยังไม่เคยตั้ง */
 function certStyleOf(t){
