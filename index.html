@@ -8788,7 +8788,11 @@ function renderSchools(){
   $('#rgSub').textContent=(SCOPE==='ALL'?'ทั้งเขต 214 โรงเรียน':groupName(SCOPE));
   $('#rgCount').textContent='แสดง '+r.length+' โรงเรียน · นักเรียนรวม '+
     r.reduce((a,b)=>a+Number(b.n_total||0),0).toLocaleString()+' คน · ข้อมูล ณ '+DMC_ASOF;
-  tbl($('#rgTbl'),['SMIS','โรงเรียน','ตำบล','อำเภอ','กลุ่ม','นักเรียน','เปิดสอน','ขนาด','สมัครได้','บัญชี'],
+  /* แก้ทะเบียนได้เฉพาะผู้ดูแลเขต — ใช้ตอนโรงเรียนควบรวมหรือเปลี่ยนชื่อ */
+  const canEdit = !!(ME && ME.role==='district_admin');
+  const head=['SMIS','โรงเรียน','ตำบล','อำเภอ','กลุ่ม','นักเรียน','เปิดสอน','ขนาด','สมัครได้','บัญชี']
+    .concat(canEdit?['แก้ไข']:[]);
+  tbl($('#rgTbl'), head,
     r.slice(0,400).map(s=>`<tr><td class="num" style="color:var(--ink-3)">${s.smis}</td>
       <td><b>${cleanName(s.school_name)}</b></td><td>${s.tambon}</td><td>${s.amphoe}</td>
       <td>${(s.group_name||groupName(s.group_code))}</td>
@@ -8796,7 +8800,58 @@ function renderSchools(){
       <td>${s.offer}${s.is_expansion==='Y'?' <span class="pill i">ขยายโอกาส</span>':''}</td>
       <td>${s.size}</td>
       <td>${s.can_register==='Y'?'<span class="pill ok">ได้</span>':'<span class="pill b">ไม่ได้</span>'}</td>
-      <td class="num" style="color:var(--ink-3)">${s.login_user||''}</td></tr>`).join(''));
+      <td class="num" style="color:var(--ink-3)">${s.login_user||''}</td>
+      ${canEdit?`<td><button class="btn g sm" onclick="editSchool('${qq(s.smis)}')">✏️ แก้ไข</button></td>`:''}</tr>`).join(''));
+}
+/** แก้ทะเบียนโรงเรียน — เปลี่ยนชื่อ ย้ายกลุ่ม ปิด-เปิดการสมัคร
+ *  รหัส SMIS แก้ไม่ได้ เพราะเป็นกุญแจที่ใบสมัคร คะแนน และบัญชีผู้ใช้อ้างอิงอยู่ */
+function editSchool(smis){
+  if(!ME || ME.role!=='district_admin')
+    return alert('ทะเบียนโรงเรียนแก้ไขได้เฉพาะผู้ดูแลเขตพื้นที่การศึกษา');
+  const s=schoolsOf('ALL').find(x=>String(x.smis)===String(smis));
+  if(!s) return alert('ไม่พบโรงเรียนนี้');
+  openModal('แก้ไขทะเบียนโรงเรียน',
+    `<div class="fld"><label>รหัส SMIS</label>
+       <div style="padding:10px 13px;border:1px solid var(--line);border-radius:10px;background:var(--line-2);font-weight:600">${qq(s.smis)}</div>
+       <div class="hint">แก้ไม่ได้ — ใบสมัคร คะแนน และบัญชีผู้ใช้ของโรงเรียนอ้างอิงรหัสนี้อยู่</div></div>
+     <div class="fld"><label>ชื่อโรงเรียน *</label>
+       <input id="sc_name" value="${esc(cleanRaw(s.school_name||''))}"></div>
+     <div class="grid g2">
+       <div class="fld"><label>ตำบล</label><input id="sc_tambon" value="${esc(s.tambon||'')}"></div>
+       <div class="fld"><label>อำเภอ</label><input id="sc_amphoe" value="${esc(s.amphoe||'')}"></div>
+     </div>
+     <div class="fld"><label>กลุ่มโรงเรียน</label>
+       <select id="sc_group">${(DB.groups||[]).map(g=>
+         `<option value="${qq(g.group_code)}" ${String(s.group_code)===String(g.group_code)?'selected':''}>${qq(g.group_name)}</option>`).join('')}</select>
+       <div class="hint">ย้ายกลุ่มแล้ว ใบสมัครเดิมของโรงเรียนยังอยู่ที่กลุ่มเดิม ต้องแจ้งทั้งสองกลุ่มให้ทราบ</div></div>
+     <div class="grid g2">
+       <div class="fld"><label>เปิดสอนถึงระดับ</label><input id="sc_offer" value="${esc(s.offer||'')}"></div>
+       <div class="fld"><label>ขนาดโรงเรียน</label><input id="sc_size" value="${esc(s.size||'')}"></div>
+     </div>
+     <label style="display:flex;gap:9px;align-items:center;cursor:pointer;margin-bottom:8px">
+       <input type="checkbox" id="sc_exp" style="width:18px;height:18px" ${s.is_expansion==='Y'?'checked':''}>
+       <span>เป็น<b>โรงเรียนขยายโอกาส</b> (ลงรายการระดับ ม.1-ม.3 ได้)</span></label>
+     <label style="display:flex;gap:9px;align-items:center;cursor:pointer">
+       <input type="checkbox" id="sc_reg" style="width:18px;height:18px" ${s.can_register==='Y'?'checked':''}>
+       <span>อนุญาตให้<b>สมัครแข่งขัน</b>ได้</span></label>
+     <div class="note i" style="margin-top:12px"><span>ℹ️</span><div>
+       กรณีโรงเรียน<b>ควบรวม</b> ให้เปลี่ยนชื่อโรงเรียนที่ยังอยู่เป็นชื่อใหม่
+       แล้ว<b>เอาเครื่องหมาย “อนุญาตให้สมัครแข่งขัน” ออก</b>จากโรงเรียนที่ถูกยุบ
+       ข้อมูลเดิมของโรงเรียนที่ถูกยุบจะยังอยู่ครบ ไม่หาย</div></div>`,
+    async()=>{
+      const name=($('#sc_name').value||'').trim();
+      if(!name){ alert('กรุณากรอกชื่อโรงเรียน'); return false; }
+      await api('saveSchool',{school:{
+        smis:s.smis, school_name:name,
+        tambon:($('#sc_tambon').value||'').trim(), amphoe:($('#sc_amphoe').value||'').trim(),
+        group_code:$('#sc_group').value, offer:($('#sc_offer').value||'').trim(),
+        size:($('#sc_size').value||'').trim(),
+        is_expansion: $('#sc_exp').checked?'Y':'N',
+        can_register: $('#sc_reg').checked?'Y':'N'}});
+      DB = await api('bootstrap',{group: SCOPE==='ALL'?'':SCOPE, fresh:'1'});
+      renderSchools();
+      toast('บันทึกทะเบียนโรงเรียนแล้ว');
+    });
 }
 
 /* ---------- ความคืบหน้าการแข่งขันรายกลุ่มโรงเรียน ----------
