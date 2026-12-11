@@ -1378,24 +1378,6 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
         <button class="btn g" id="scPrintBtn" style="display:none" onclick="printDoc('results')">🖨️ พิมพ์ผลการจัดอันดับ</button>
         <button class="btn d" id="scEditBtn" style="display:none" onclick="reopenResults('sc')">🔓 ยกเลิกประกาศผล</button>
       </div>
-    </section>
-
-    <!-- ---------- ประกาศผล ---------- -->
-    <section class="page" id="p-publish">
-      <div class="hd"><div><h2>ตรวจทาน &amp; ประกาศผล</h2></div></div>
-      <div id="pbLock" style="margin-bottom:12px"></div>
-      <div class="row" style="margin-bottom:12px">
-        <select id="pbAct" onchange="renderPublish()" style="flex:1;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff"></select>
-        <button class="btn g sm" onclick="pbPrintDoc6()">🖨️ ใบสรุปผล (DOC.6)</button>
-        <!-- ประกาศผลไปแล้วแต่พบข้อมูลผิด — ถอนผลออกจากหน้าเว็บแล้วแก้คะแนนใหม่ได้ที่ปุ่มนี้ -->
-        <button class="btn d" id="pbUndoBtn" style="display:none" onclick="reopenResults('pb')">🔓 ยกเลิกประกาศผล</button>
-        <button class="btn" id="pbBtn" onclick="publishAct()">ประกาศผลรายการนี้</button>
-      </div>
-      <div id="pbWarn"></div>
-      <!-- ใบสรุปผล DOC.6 แสดงในหน้านี้เลย ไม่ต้องข้ามไปหน้าเอกสารการแข่งขัน -->
-      <div id="pbDocArea" class="printarea"></div>
-      <div class="card" style="margin-top:12px"><div class="cb" style="padding:0;overflow:auto"><table id="pbTbl"></table></div></div>
-
       <!-- กลุ่มที่จัดแข่งเสร็จนอกระบบ — ส่งผลขึ้นระบบทีเดียวด้วยไฟล์ Excel -->
       <div class="card" id="imResCard" style="margin-top:14px"><div class="ch">
         <h3>📥 นำเข้าผลการแข่งขันจากไฟล์ Excel</h3><span class="sp"></span>
@@ -1418,6 +1400,24 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
           </div>
           <div id="imResPrev" style="margin-top:12px"></div>
         </div></div>
+    </section>
+
+    <!-- ---------- ประกาศผล ---------- -->
+    <section class="page" id="p-publish">
+      <div class="hd"><div><h2>ตรวจทาน &amp; ประกาศผล</h2></div></div>
+      <div id="pbLock" style="margin-bottom:12px"></div>
+      <div class="row" style="margin-bottom:12px">
+        <select id="pbAct" onchange="renderPublish()" style="flex:1;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff"></select>
+        <button class="btn g sm" onclick="pbPrintDoc6()">🖨️ ใบสรุปผล (DOC.6)</button>
+        <!-- ประกาศผลไปแล้วแต่พบข้อมูลผิด — ถอนผลออกจากหน้าเว็บแล้วแก้คะแนนใหม่ได้ที่ปุ่มนี้ -->
+        <button class="btn d" id="pbUndoBtn" style="display:none" onclick="reopenResults('pb')">🔓 ยกเลิกประกาศผล</button>
+        <button class="btn" id="pbBtn" onclick="publishAct()">ประกาศผลรายการนี้</button>
+      </div>
+      <div id="pbWarn"></div>
+      <!-- ใบสรุปผล DOC.6 แสดงในหน้านี้เลย ไม่ต้องข้ามไปหน้าเอกสารการแข่งขัน -->
+      <div id="pbDocArea" class="printarea"></div>
+      <div class="card" style="margin-top:12px"><div class="cb" style="padding:0;overflow:auto"><table id="pbTbl"></table></div></div>
+
     </section>
 
     <!-- ---------- รายงานผลการแข่งขัน (ฉบับรวม) ---------- -->
@@ -10469,6 +10469,7 @@ function scToggleMode(){
   renderScore();
 }
 function renderScore(){
+  resFillGroups();          /* กล่องนำเข้าผลจาก Excel ย้ายมาอยู่หน้านี้แล้ว */
   const actId=$('#scAct').value;
   const act=(DB.activities||[]).find(a=>a.act_id===actId);
   if(!act) return;
@@ -11262,7 +11263,9 @@ async function resImport(){
     const r=await api('importGroupResults',{group: resRound(), rows:RES_FILE,
       promote: (($('#imResPromote')||{}).checked? 'Y':'N')});
     RES_FILE=[]; $('#imResPrev').innerHTML=''; $('#im_resmsg').textContent='';
-    renderPublish(); await refreshPublicViews();
+    /* กล่องนำเข้าอยู่หน้าบันทึกคะแนนแล้ว — รีเฟรชหน้าที่กำลังเปิดอยู่จริง */
+    try{ if(PAGE==='publish') renderPublish(); else await renderScore(); }catch(e){}
+    await refreshPublicViews();
     alert('นำเข้าผลเรียบร้อย\n\nประกาศผลแล้ว '+r.published+' ทีม ใน '+r.activities+' รายการ'+
       '\nใช้ใบสมัครเดิม '+r.matched+' ทีม · สร้างใบสมัครใหม่ '+r.created+' ทีม'+
       '\nโอนตัวแทนขึ้นระดับเขต '+(r.promoted||0)+' ทีม'+
