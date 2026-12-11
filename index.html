@@ -1323,8 +1323,12 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
       </div>
       <div class="hint" id="entActCount" style="margin:-2px 0 8px"></div>
       <div class="hint" id="entPickHint" style="margin-bottom:14px"></div>
-      <!-- ตารางผู้สมัครรายรายการ — ซ่อนในหน้าจอของบัญชีโรงเรียน เพราะดูรวมที่ตารางล่างได้แล้ว -->
-      <div class="card" id="entTblWrap" style="margin-bottom:18px"><div class="cb" style="padding:0;overflow:auto;max-height:50vh"><table id="entTbl"></table></div></div>
+      <!-- ตารางผู้สมัครรายรายการ — ขึ้นเฉพาะเมื่อเลือกรายการแล้ว และซ่อนในหน้าจอของบัญชีโรงเรียน -->
+      <div class="card" id="entTblWrap" style="margin-bottom:18px;display:none">
+        <div class="ch"><h3 id="entTblTitle">ผู้สมัครในรายการที่เลือก</h3><span class="sp"></span>
+          <span class="hint" id="entTblCount"></span>
+          <button class="btn g sm" onclick="entPickClear()">✕ ปิดรายการนี้</button></div>
+        <div class="cb" style="padding:0;overflow:auto;max-height:50vh"><table id="entTbl"></table></div></div>
 
       <!-- รายการที่สมัครไปแล้วทั้งหมด — ให้โรงเรียนตรวจทานได้โดยไม่ต้องไล่เลือกทีละรายการ -->
       <div class="card"><div class="ch">
@@ -9466,7 +9470,10 @@ function fillActSelects(){
     '</optgroup>').join('');
   ['#entAct','#scAct','#pbAct','#prAct','#prtAct'].forEach(id=>{
     const e=$(id); if(!e) return;
-    const v=e.value; e.innerHTML=opt; if(v) e.value=v;
+    const v=e.value;
+    /* หน้าลงทะเบียนตั้งต้นต้องยังไม่เลือกรายการใด ไม่อย่างนั้นเปิดหน้ามาจะเจอรายการแรกของลิสต์ค้างอยู่ */
+    e.innerHTML=(id==='#entAct'? '<option value="">— ยังไม่ได้เลือกรายการ — เลือกกลุ่มสาระหรือพิมพ์ค้นหาด้านบน —</option>':'')+opt;
+    if(v) e.value=v;
   });
   /* ช่องเลือกหมวดหมู่ของหน้าลงทะเบียน — เติมรายชื่อกลุ่มสาระพร้อมจำนวนรายการ */
   const cs=$('#entCat');
@@ -9485,7 +9492,7 @@ function entFilterActs(){
   const sel=$('#entAct'); if(!sel) return;
   const cat=String(($('#entCat')||{}).value||'');
   const q=String(($('#entQ')||{}).value||'').trim().toLowerCase();
-  let shown=0, firstOk=null;
+  let shown=0, firstOk=null, onlyOne=null;
   [...sel.querySelectorAll('optgroup')].forEach(g=>{
     let hit=0;
     [...g.querySelectorAll('option')].forEach(o=>{
@@ -9497,9 +9504,11 @@ function entFilterActs(){
     });
     g.hidden = !hit;
   });
-  /* รายการที่เลือกค้างอยู่ถูกกรองออกไปแล้ว ให้เด้งไปรายการแรกที่เหลือ */
+  /* เลือกให้อัตโนมัติเฉพาะตอนที่กรองจนเหลือรายการเดียว — ถ้าเหลือหลายรายการให้ผู้ใช้เลือกเอง
+     ไม่เด้งไปรายการแรกของลิสต์ เพราะทำให้เปิดหน้ามาเจอรายการที่ไม่ได้ตั้งใจ */
   const cur=sel.selectedOptions[0];
-  if((!cur || cur.hidden) && firstOk){ sel.value=firstOk.value; renderEntries(); }
+  if(shown===1 && firstOk){ if(sel.value!==firstOk.value){ sel.value=firstOk.value; renderEntries(); } }
+  else if(cur && cur.value && cur.hidden){ sel.value=''; renderEntries(); }
   const c=$('#entActCount');
   if(c) c.innerHTML = (cat||q)
     ? 'พบ <b>'+shown+'</b> รายการตามตัวกรอง'+(shown?'':' — ลองเปลี่ยนกลุ่มสาระหรือคำค้น')
@@ -9909,11 +9918,28 @@ function renderEntries(pre){
   const ab=$('#entAddBtn'); if(ab) ab.style.display = dist? 'none':'';
   const nt=$('#entDistrictNote'); if(nt) nt.style.display = dist? 'flex':'none';
   entDrawRegWin();
-  const tw=$('#entTblWrap'); if(tw) tw.style.display = isSchool? 'none':'';
+  const tw=$('#entTblWrap');
   const hint=$('#entPickHint');
+  const ab2=$('#entAddBtn');
+  /* ยังไม่ได้เลือกรายการ — ไม่ต้องขึ้นตารางรายชื่อให้รก บอกสั้น ๆ ว่าต้องทำอะไรก่อน */
+  if(!act){
+    if(tw) tw.style.display='none';
+    if(hint) hint.innerHTML='เลือกกลุ่มสาระหรือพิมพ์ค้นหาด้านบน แล้วเลือกรายการแข่งขัน '
+      +'จึงจะเพิ่มผู้สมัครและเห็นรายชื่อของรายการนั้นได้ · ภาพรวมที่สมัครไปแล้วทั้งหมดดูได้ที่ตารางด้านล่าง';
+    if(ab2) ab2.disabled=true, ab2.style.opacity='.5', ab2.style.cursor='not-allowed';
+    window.__ENT=[];
+    drawMyEntries(false);
+    return;
+  }
+  if(ab2) ab2.disabled=false, ab2.style.opacity='', ab2.style.cursor='';
+  if(tw) tw.style.display = isSchool? 'none':'';
   if(hint) hint.textContent='';
   drawMyEntries(false);
   if(isSchool){ window.__ENT=MYENT||[]; return; }
+  {const a0=(actsOf().find(x=>String(x.act_id)===String(act))||{});
+   const tt=$('#entTblTitle');
+   if(tt) tt.textContent='ผู้สมัครในรายการ · '+(a0.act_name||act)+(a0.level? ' · ระดับชั้น '+a0.level:'');
+   const tc=$('#entTblCount'); if(tc) tc.textContent='กำลังโหลด…';}
   Promise.resolve(pre || api('listEntries',{group:entryRound(), act_id:act})).then(ent=>{
     const S=schoolsOf('ALL');
     window.__ENT=ent;
@@ -9928,7 +9954,15 @@ function renderEntries(pre){
           <td style="white-space:nowrap"><button class="btn g sm" onclick="editEntry('${e.entry_id}')">แก้ไข</button>
             <button class="btn g sm" onclick="delEntry('${e.entry_id}')">ลบ</button></td></tr>`;
       }).join(''));
+    const tc=$('#entTblCount');
+    if(tc) tc.textContent = ent.length? ('สมัครรายการนี้แล้ว '+ent.length+' โรงเรียน') : 'ยังไม่มีโรงเรียนสมัครรายการนี้';
   });
+}
+/** ล้างรายการที่เลือก กลับไปหน้าตั้งต้นที่ยังไม่เลือกรายการใด */
+function entPickClear(){
+  const sel=$('#entAct'); if(sel) sel.value='';
+  renderEntries();
+  const box=$('#entAct'); if(box) box.scrollIntoView({behavior:'smooth', block:'center'});
 }
 /** ลบผู้สมัคร — ใช้เมื่อโรงเรียนสมัครผิดรายการหรือสมัครซ้ำ */
 async function delEntry(id){
@@ -9959,6 +9993,7 @@ function editEntry(id){
   if(SCOPE==='ALL') return alert('การสมัครแข่งขันทำที่เว็บของกลุ่มโรงเรียนเท่านั้นค่ะ\n\n'
     +'ระดับเขตจะได้รายชื่อจากการที่กลุ่มโอนทีมตัวแทนขึ้นมาหลังประกาศผลรอบคัดเลือก');
   const actId=$('#entAct').value;
+  if(!actId && !id) return alert('กรุณาเลือกรายการแข่งขันก่อนค่ะ\n\nเลือกกลุ่มสาระหรือพิมพ์ค้นหาในช่องด้านบน แล้วจึงกด “+ เพิ่มผู้สมัคร”');
   const act=(DB.activities||[]).find(a=>a.act_id===actId);
   if(!act) return alert('เลือกรายการแข่งขันก่อน');
   const S=schoolsOf(SCOPE==='ALL'?'ALL':SCOPE).filter(s=>s.can_register==='Y')
