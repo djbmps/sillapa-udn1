@@ -1404,20 +1404,39 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
 
     <!-- ---------- ประกาศผล ---------- -->
     <section class="page" id="p-publish">
-      <div class="hd"><div><h2>ตรวจทาน &amp; ประกาศผล</h2></div></div>
-      <div id="pbLock" style="margin-bottom:12px"></div>
-      <div class="row" style="margin-bottom:12px">
-        <select id="pbAct" onchange="renderPublish()" style="flex:1;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff"></select>
-        <button class="btn g sm" onclick="pbPrintDoc6()">🖨️ ใบสรุปผล (DOC.6)</button>
-        <!-- ประกาศผลไปแล้วแต่พบข้อมูลผิด — ถอนผลออกจากหน้าเว็บแล้วแก้คะแนนใหม่ได้ที่ปุ่มนี้ -->
-        <button class="btn d" id="pbUndoBtn" style="display:none" onclick="reopenResults('pb')">🔓 ยกเลิกประกาศผล</button>
-        <button class="btn" id="pbBtn" onclick="publishAct()">ประกาศผลรายการนี้</button>
-      </div>
-      <div id="pbWarn"></div>
-      <!-- ใบสรุปผล DOC.6 แสดงในหน้านี้เลย ไม่ต้องข้ามไปหน้าเอกสารการแข่งขัน -->
-      <div id="pbDocArea" class="printarea"></div>
-      <div class="card" style="margin-top:12px"><div class="cb" style="padding:0;overflow:auto"><table id="pbTbl"></table></div></div>
+      <div class="hd"><div><h2>ตรวจทาน &amp; ประกาศผล</h2><p id="pbSub"></p></div></div>
 
+      <!-- หน้าตาเหมือนหน้าผลการแข่งขันของเว็บสาธารณะ — เห็นทุกรายการแยกตามกลุ่มสาระ
+           รายการที่ประกาศผลแล้วมีปุ่ม “ยกเลิกประกาศ” ต่อท้ายให้กดได้ทันที -->
+      <div class="row" style="margin-bottom:12px;flex-wrap:wrap">
+        <select id="pbCat" onchange="drawPubList()"
+                style="flex:1;min-width:230px;max-width:330px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff"></select>
+        <input id="pbQ" placeholder="ค้นหารายการแข่งขัน / กลุ่มสาระ" oninput="drawPubList()"
+               style="flex:1;min-width:230px;padding:9px 12px;border:1px solid var(--line);border-radius:10px">
+        <label style="display:flex;gap:8px;align-items:center;font-size:14.8px;font-weight:600;cursor:pointer">
+          <input type="checkbox" id="pbOnlyPub" onchange="drawPubList()" style="width:18px;height:18px">
+          เฉพาะรายการที่ประกาศผลแล้ว</label>
+        <span class="hint" id="pbCount"></span>
+      </div>
+      <div id="pbList"></div>
+
+      <!-- แผงตรวจทานรายการที่เลือก -->
+      <div id="pbPanel" style="display:none;margin-top:16px">
+        <div class="card"><div class="ch"><h3 id="pbPickName">รายการที่เลือก</h3><span class="sp"></span>
+          <button class="btn g sm" onclick="pbPickClear()">✕ ปิด</button></div>
+          <div class="cb">
+            <div id="pbLock" style="margin-bottom:12px"></div>
+            <div class="row" style="margin-bottom:12px">
+              <select id="pbAct" onchange="renderPublish()" style="flex:1;min-width:240px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff"></select>
+              <button class="btn g sm" onclick="pbPrintDoc6()">🖨️ ใบสรุปผล (DOC.6)</button>
+              <button class="btn d" id="pbUndoBtn" style="display:none" onclick="reopenResults('pb')">🔓 ยกเลิกประกาศผล</button>
+              <button class="btn" id="pbBtn" onclick="publishAct()">ประกาศผลรายการนี้</button>
+            </div>
+            <div id="pbWarn"></div>
+            <div id="pbDocArea" class="printarea"></div>
+            <div style="padding:0;overflow:auto;margin-top:8px"><table id="pbTbl"></table></div>
+          </div></div>
+      </div>
     </section>
 
     <!-- ---------- รายงานผลการแข่งขัน (ฉบับรวม) ---------- -->
@@ -8855,7 +8874,7 @@ function tbl(node,head,rows){ node.innerHTML='<thead><tr>'+head.map(h=>`<th>${h}
 function renderAll(){ renderHome(); renderPage(PAGE); fillActSelects(); }
 function renderPage(p){
   ({home:renderHome, acts:renderActs, schools:renderSchools, groups:renderGroups, dash:renderDash,
-    actedit:renderActEdit, entries:renderEntries, score:renderScore, publish:renderPublish,
+    actedit:renderActEdit, entries:renderEntries, score:renderScore, publish:renderPubBrowse,
     promote:renderPromote, print:renderPrint, setup:renderSetup, results:renderResults, medals:renderMedals,
     sched:renderSched, news:renderNews, docs:renderDocs, site:renderSite,
     newsmgr:renderNewsMgr, cert:renderCert, certadm:renderCertAdm, cards:renderCards, staff:renderStaff, order:renderOrder,
@@ -10807,7 +10826,7 @@ function reopenResults(from){
         auth_user:$('#rp_user').value.trim(), auth_pass:$('#rp_pass').value,
         reason:$('#rp_why').value.trim()});
       await reloadBoot();
-      if(from==='pb') renderPublish(); else await renderScore();
+      if(from==='pb'){ renderPublish(); renderPubBrowse(); } else await renderScore();
       await refreshPublicViews();
       alert('ถอนผลออกจากหน้าเว็บแล้ว '+(r.withdrawn||0)+' ทีม — แก้คะแนนได้เลย\n\n'+
         'แก้เสร็จอย่าลืมกด “ประกาศผล” อีกครั้ง');
@@ -10833,6 +10852,90 @@ async function unlockScoresNow(){
 /* ผลที่ระบบคำนวณไว้ของรายการที่กำลังดูอยู่ — ใช้พิมพ์ใบสรุปผล (DOC.6) ก่อนประกาศผล
    เพื่อให้กรรมการตรวจทานและลงนามบนกระดาษก่อนกดประกาศจริง */
 let PBCALC=null;
+/** หน้าตรวจทาน — โครงเดียวกับหน้าผลการแข่งขันของเว็บสาธารณะ
+ *  โหลดผลที่ประกาศแล้วมาทำป้ายสถานะ แล้ววาดรายการทั้งหมดแยกตามกลุ่มสาระ */
+function renderPubBrowse(){
+  const sub=$('#pbSub');
+  if(sub) sub.textContent = (SCOPE==='ALL'?'ระดับเขตพื้นที่':'รอบคัดเลือก · '+groupName(SCOPE));
+  pbFillCats();
+  const box=$('#pbList');
+  if(box && !box.innerHTML) box.innerHTML='<div class="hint" style="padding:18px">กำลังโหลดผลการแข่งขัน…</div>';
+  api('publicResults',{group:entryRound(), fresh:'1'}).then(r=>{ window.__PUB=r; drawPubList(); })
+    .catch(()=>drawPubList());
+}
+function pbFillCats(){
+  const cs=$('#pbCat'); if(!cs) return;
+  const A=(actsOf()||[]).filter(a=>String(a.status||'เปิด')!=='ปิด');
+  const n={}; A.forEach(a=>{ const c=a.category||'อื่น ๆ'; n[c]=(n[c]||0)+1; });
+  const keep=cs.value;
+  cs.innerHTML='<option value="">ทุกกลุ่มสาระ ('+A.length+' รายการ)</option>'+
+    Object.keys(n).sort((x,y)=>x.localeCompare(y,'th'))
+      .map(c=>`<option value="${qq(c)}">${qq(c)} (${n[c]})</option>`).join('');
+  if(keep) cs.value=keep;
+}
+function drawPubList(){
+  const box=$('#pbList'); if(!box) return;
+  const q=String((($('#pbQ')||{}).value)||'').trim();
+  const pickCat=String((($('#pbCat')||{}).value)||'');
+  const onlyPub=$('#pbOnlyPub')&&$('#pbOnlyPub').checked;
+  const pub=publishedActs();
+  const acts=(actsOf()||[]).filter(a=>String(a.status||'เปิด')!=='ปิด');
+  const cats={};
+  acts.forEach(a=>{ const c=a.category||'อื่น ๆ';
+    if(pickCat && c!==pickCat) return;
+    if(onlyPub && !pub[String(a.act_id)]) return;
+    if(q && String(a.act_name||'').indexOf(q)<0 && String(c).indexOf(q)<0) return;
+    (cats[c]=cats[c]||[]).push(a); });
+  const names=Object.keys(cats).sort((a,b)=>a.localeCompare(b,'th'));
+  const nAct=names.reduce((n,c)=>n+cats[c].length,0);
+  const nPub=names.reduce((n,c)=>n+cats[c].filter(a=>pub[String(a.act_id)]).length,0);
+  const cnt=$('#pbCount'); if(cnt) cnt.textContent = nAct? (nAct+' รายการ · ประกาศผลแล้ว '+nPub) : '';
+  if(!names.length){ box.innerHTML='<div class="note i"><span>🔎</span><div>ไม่พบรายการที่ค้นหา</div></div>'; return; }
+  const cur=String((($('#pbAct')||{}).value)||'');
+  box.innerHTML = names.map((c,i)=>{
+    const list=cats[c].slice().sort((a,b)=>String(a.act_code||'').localeCompare(String(b.act_code||''),'th',{numeric:true}));
+    const done=list.filter(a=>pub[String(a.act_id)]).length;
+    return `<details class="catbox" ${(names.length<=3||done)?'open':''}>
+      <summary class="catsum"><span class="ic">${String(i+1).padStart(3,'0')}</span>
+        <span style="min-width:0">${qq(c)}</span><span class="sp"></span>
+        <span class="bar" title="ประกาศผลแล้ว ${done} จาก ${list.length}"><i style="width:${Math.round(done/list.length*100)}%"></i></span>
+        <span class="hint">${done}/${list.length} รายการ</span></summary>
+      <div class="rescols">
+        ${list.map(a=>{ const n=pub[String(a.act_id)];
+          return `<div class="rlink ${n?'on':''}" style="cursor:default${cur===String(a.act_id)?';box-shadow:0 0 0 2px var(--pri) inset':''}">
+            <span class="code">${qq(a.act_code||'–')}</span>
+            <span style="min-width:0;flex:1;cursor:pointer" onclick="pbPick('${a.act_id}')">
+              <span class="nm" style="display:block">${qq(a.act_name||'')}</span>
+              <span class="lv" style="display:block">ระดับชั้น ${qq(a.level||'-')}${n? ' · '+n+' ทีม':''}</span></span>
+            ${n? '<span class="pub">● ประกาศผล</span>' : '<span class="wait">รอประกาศ</span>'}
+            <button class="btn g sm" onclick="pbPick('${a.act_id}')">ตรวจทาน</button>
+            ${n? `<button class="btn d sm" onclick="pbUndo('${a.act_id}')">🔓 ยกเลิกประกาศ</button>` : ''}
+          </div>`; }).join('')}
+      </div></details>`;
+  }).join('');
+}
+/** เลือกรายการมาตรวจทาน — เปิดแผงด้านล่างและเลื่อนไปให้ */
+function pbOpen(actId){
+  const sel=$('#pbAct'); if(sel) sel.value=actId;
+  const a=(actsOf()||[]).find(x=>String(x.act_id)===String(actId))||{};
+  const nm=$('#pbPickName');
+  if(nm) nm.textContent=(a.act_name||actId)+(a.level? ' · ระดับชั้น '+a.level:'');
+  const pn=$('#pbPanel'); if(pn) pn.style.display='';
+  renderPublish();
+  return pn;
+}
+function pbPick(actId){
+  const pn=pbOpen(actId);
+  drawPubList();
+  if(pn) pn.scrollIntoView({behavior:'smooth', block:'start'});
+}
+function pbPickClear(){
+  const pn=$('#pbPanel'); if(pn) pn.style.display='none';
+  pbCloseDoc6(); drawPubList();
+  const b=$('#pbList'); if(b) b.scrollIntoView({behavior:'smooth', block:'start'});
+}
+/** กดยกเลิกประกาศจากรายการในหน้าหลัก — เลือกรายการนั้นให้ก่อน แล้วเปิดหน้าต่างยืนยัน */
+function pbUndo(actId){ pbOpen(actId); reopenResults('pb'); }
 function renderPublish(){
   resFillGroups();
   pbCloseDoc6();
@@ -10895,7 +10998,7 @@ async function publishAct(){
   if(!ME) return alert('กรุณาเข้าสู่ระบบก่อน');
   if(!confirm('ประกาศผลรายการนี้? หลังประกาศคะแนนจะถูกล็อกทันที')) return;
   try{ const r=await api('publishResults',{act_id:$('#pbAct').value, group: SCOPE==='ALL'?'':SCOPE});
-    renderPublish(); await refreshPublicViews();
+    renderPublish(); renderPubBrowse(); await refreshPublicViews();
     alert('ประกาศผลแล้ว '+r.published+' ทีม');
   }catch(e){ alert(e.message); }
 }
@@ -11264,7 +11367,7 @@ async function resImport(){
       promote: (($('#imResPromote')||{}).checked? 'Y':'N')});
     RES_FILE=[]; $('#imResPrev').innerHTML=''; $('#im_resmsg').textContent='';
     /* กล่องนำเข้าอยู่หน้าบันทึกคะแนนแล้ว — รีเฟรชหน้าที่กำลังเปิดอยู่จริง */
-    try{ if(PAGE==='publish') renderPublish(); else await renderScore(); }catch(e){}
+    try{ if(PAGE==='publish') renderPubBrowse(); else await renderScore(); }catch(e){}
     await refreshPublicViews();
     alert('นำเข้าผลเรียบร้อย\n\nประกาศผลแล้ว '+r.published+' ทีม ใน '+r.activities+' รายการ'+
       '\nใช้ใบสมัครเดิม '+r.matched+' ทีม · สร้างใบสมัครใหม่ '+r.created+' ทีม'+
