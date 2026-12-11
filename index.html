@@ -1181,6 +1181,8 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
     <section class="page" id="p-results">
       <div class="hd"><div><h2>ผลการแข่งขัน</h2><p id="resSub"></p></div></div>
       <div class="row" style="margin-bottom:12px;flex-wrap:wrap">
+        <select id="resCat" onchange="drawResults()"
+                style="flex:1;min-width:230px;max-width:330px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff"></select>
         <input id="resQ" placeholder="ค้นหารายการแข่งขัน / กลุ่มสาระ" oninput="drawResults()"
                style="flex:1;min-width:240px;padding:9px 12px;border:1px solid var(--line);border-radius:10px">
         <label style="display:flex;gap:8px;align-items:center;font-size:14.8px;font-weight:600;cursor:pointer">
@@ -11829,6 +11831,7 @@ function medalRow(m,i){
 
 function renderResults(){
   $('#resSub').textContent = (SCOPE==='ALL'?'ระดับเขตพื้นที่':'รอบคัดเลือก · '+groupName(SCOPE));
+  resFillCats();
   $('#resList').innerHTML='<div class="hint" style="padding:20px">กำลังโหลดผลการแข่งขัน…</div>';
   api('publicResults',{group:entryRound()}).then(r=>{ window.__PUB=r; drawResults(); })
     .catch(e=>{ $('#resList').innerHTML='<div class="note w"><span>⚠️</span><div>'+e.message+'</div></div>'; });
@@ -11840,15 +11843,28 @@ function publishedActs(){
 }
 /** หน้าผลการแข่งขัน — จัดกลุ่มตามกลุ่มสาระ แล้วแสดงรายการแข่งขันในแต่ละกลุ่มสาระ
     รายการที่ประกาศผลแล้วจะมีป้าย “ประกาศ” กระพริบ คลิกเพื่อดูอันดับคะแนนของทีม */
+/** เติมรายชื่อกลุ่มสาระในช่องเลือกของหน้าผลการแข่งขัน — ตั้งต้น “ทุกกลุ่มสาระ” เหมือนเดิม */
+function resFillCats(){
+  const sel=$('#resCat'); if(!sel) return;
+  const acts=(actsOf()||[]).filter(a=>String(a.status||'เปิด')!=='ปิด');
+  const n={}; acts.forEach(a=>{ const c=a.category||'อื่น ๆ'; n[c]=(n[c]||0)+1; });
+  const keep=sel.value;
+  sel.innerHTML='<option value="">ทุกกลุ่มสาระ ('+acts.length+' รายการ)</option>'+
+    Object.keys(n).sort((x,y)=>x.localeCompare(y,'th'))
+      .map(c=>`<option value="${qq(c)}">${qq(c)} (${n[c]})</option>`).join('');
+  if(keep) sel.value=keep;
+}
 function drawResults(){
   const box=$('#resList'); if(!box) return;
   const q=(($('#resQ')&&$('#resQ').value)||'').trim();
+  const pickCat=String((($('#resCat')||{}).value)||'');
   const onlyPub=$('#resOnlyPub')&&$('#resOnlyPub').checked;
   const pub=publishedActs();
   const acts=(actsOf()||[]).filter(a=>String(a.status||'เปิด')!=='ปิด');
   const cats={};
   acts.forEach(a=>{
     const c=a.category||'อื่น ๆ';
+    if(pickCat && c!==pickCat) return;
     if(onlyPub && !pub[String(a.act_id)]) return;
     if(q && String(a.act_name||'').indexOf(q)<0 && String(c).indexOf(q)<0) return;
     (cats[c]=cats[c]||[]).push(a);
