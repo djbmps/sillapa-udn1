@@ -1267,7 +1267,7 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
     <section class="page" id="p-dash">
       <div class="hd"><div><h2>แดชบอร์ด</h2><p id="dashSub"></p></div></div>
       <div class="grid g4" id="dashStats"></div>
-      <div class="card" style="margin-top:16px"><div class="ch"><h3>ความคืบหน้ารายรายการ</h3></div>
+      <div class="card" style="margin-top:16px"><div class="ch"><h3 id="dashTblTitle">ความคืบหน้ารายรายการ</h3></div>
         <div class="cb" style="padding:0;overflow:auto;max-height:60vh"><table id="dashTbl"></table></div></div>
     </section>
 
@@ -9002,6 +9002,8 @@ function statJump(id){
 function goEntrants(view){ go('entrants'); setTimeout(()=>{ try{ enView(view); }catch(e){} }, 400); }
 function renderDash(){
   const A=actsOf();
+  /* บัญชีโรงเรียน — แดชบอร์ดต้องเป็นข้อมูลของโรงเรียนตนเอง ไม่ใช่ยอดรวมทั้งกลุ่ม */
+  if(ME && ME.role==='school') return renderDashSchool(A);
   Promise.all([api('entryStats',{group:entryRound()}), api('publicResults',{group:entryRound()})])
    .then(([ent,pub])=>{
     const pubActs=new Set(pub.results.map(r=>r.act_id));
@@ -9025,6 +9027,61 @@ function renderDash(){
           <td>${pubActs.has(a.act_id)?'<span class="pill ok">ประกาศผลแล้ว 🔒</span>':'<span class="pill w">ยังไม่ประกาศ</span>'}</td></tr>`;
       }).join(''));
   });
+}
+/** แดชบอร์ดของบัญชีโรงเรียน — เห็นเฉพาะของโรงเรียนตนเอง
+ *  การ์ดทุกใบกดดูรายละเอียดได้ และตารางด้านล่างคือรายการที่โรงเรียนสมัครไปแล้วจริง ๆ */
+function renderDashSchool(A){
+  const Am={}; (A||actsOf()).forEach(a=>Am[a.act_id]=a);
+  const myRow=(schoolsOf('ALL').find(x=>String(x.smis)===String(ME.scope))||{});
+  const myName=cleanName(myRow.school_name||'');
+  $('#dashSub').textContent = myName + (myRow.tambon? ' · ต.'+myRow.tambon : '');
+  const st=$('#dashStats');
+  if(st) st.innerHTML='<div class="hint" style="padding:8px 2px">กำลังโหลดข้อมูลของโรงเรียน…</div>';
+  Promise.all([myEntries(), api('publicResults',{group:entryRound()}).catch(()=>({results:[]}))])
+   .then(([list, pub])=>{
+    list=list||[];
+    const nStu=list.reduce((n,e)=>n+((e.students||[]).length),0);
+    const coachSet=new Set();
+    list.forEach(e=>(e.coaches||[]).forEach(c=>coachSet.add(String((c.prefix||'')+c.name).trim())));
+    const cats=new Set(list.map(e=>(Am[e.act_id]||{}).category).filter(Boolean));
+    /* ผลที่ประกาศแล้วของโรงเรียนนี้ — เทียบจากชื่อโรงเรียนในประกาศผล */
+    const mine=(pub.results||[]).filter(r=>cleanName(r.school||'')===myName);
+    const medal={}; mine.forEach(r=>{ medal[r.act_id]=r; });
+    if(st) st.innerHTML=[
+      ['รายการที่สมัครแล้ว',list.length,'จากทั้งหมด '+(A||actsOf()).length+' รายการ',
+        "go('entries')",'ดูและแก้ไขรายการที่สมัคร'],
+      ['นักเรียนที่ส่งเข้าแข่ง',nStu,'คน',"go('entries')",'ดูรายชื่อนักเรียนที่สมัคร'],
+      ['ครูผู้ฝึกสอน',coachSet.size,'คน · '+cats.size+' กลุ่มสาระ',
+        "go('entries')",'ดูรายชื่อครูผู้ฝึกสอน'],
+      ['ประกาศผลแล้ว',mine.length,'จาก '+list.length+' รายการที่สมัคร',
+        "go('results')",'ดูผลการแข่งขันที่ประกาศแล้ว']
+    ].map(statCard).join('');
+
+    const head=['ที่','รายการแข่งขัน','ระดับชั้น','นักเรียน','ครูผู้ฝึกสอน','ผลการแข่งขัน'];
+    const rows=list.slice().sort((x,y)=>{
+      const ax=Am[x.act_id]||{}, ay=Am[y.act_id]||{};
+      return String(ax.category||'').localeCompare(String(ay.category||''),'th')
+          || String(ax.act_name||'').localeCompare(String(ay.act_name||''),'th');
+    });
+    tbl($('#dashTbl'), head, rows.map((e,i)=>{
+      const a=Am[e.act_id]||{}, r=medal[e.act_id];
+      return `<tr><td class="num" style="color:var(--ink-3)">${i+1}</td>
+        <td><b style="cursor:pointer;border-bottom:1px dotted currentColor"
+               title="กดเพื่อดูหรือแก้ไขรายชื่อที่สมัคร"
+               onclick="go('entries');setTimeout(()=>goEntryAct('${qq(e.act_id)}','${qq(e.entry_id)}'),500)"
+            >${qq(a.act_name||e.act_id)} ✏️</b>
+          <div class="hint">${qq(a.category||'')}</div></td>
+        <td style="white-space:nowrap">${qq(a.level||'')}</td>
+        <td>${(e.students||[]).map(x=>qq((x.prefix||'')+x.first_name+' '+x.last_name)).join('<br>')||'—'}</td>
+        <td>${(e.coaches||[]).map(x=>qq((x.prefix||'')+x.name)).join('<br>')||'—'}</td>
+        <td style="white-space:nowrap">${r
+            ? '<span class="pill ok">'+qq(r.medal||'')+'</span> <span class="hint">'+qq(r.total||'')+' คะแนน · อันดับ '+qq(r.rank||'')+'</span>'
+            : '<span class="pill w">ยังไม่ประกาศผล</span>'}</td></tr>`;
+    }).join('') || `<tr><td colspan="${head.length}" style="padding:26px;text-align:center;color:var(--ink-3)">
+        ยังไม่ได้สมัครรายการใด — ไปที่เมนู <b>ลงทะเบียนแข่งขัน</b> เพื่อเริ่มสมัคร
+        <div style="margin-top:10px"><button class="btn sm" onclick="go('entries')">📝 ไปลงทะเบียนแข่งขัน</button></div></td></tr>`);
+    const tt=$('#dashTblTitle'); if(tt) tt.textContent='รายการที่โรงเรียนของท่านสมัครแล้ว';
+  }).catch(e=>{ if(st) st.innerHTML='<div class="note b"><span>⚠️</span><div>'+qq(e.message)+'</div></div>'; });
 }
 
 /* ---------- จัดการรายการ & เกณฑ์ ---------- */
