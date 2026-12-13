@@ -1316,6 +1316,9 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
       <!-- แจ้งช่วงเวลารับสมัครที่กลุ่มกำหนดไว้ -->
       <div id="entRegWin"></div>
 
+      <!-- แดชบอร์ดสรุป — ระดับกลุ่มสรุปการลงทะเบียน · ระดับเขตสรุปการโอนตัวแทน -->
+      <div class="grid g4" id="entDash" style="margin-bottom:16px"></div>
+
       <!-- กล่องตัวอย่างบัญชีรายชื่อก่อนพิมพ์ — เวลาพิมพ์จะพิมพ์เฉพาะกล่องนี้ -->
       <div id="entPrintArea" class="printarea"></div>
 
@@ -10047,6 +10050,102 @@ async function myEntries(force){
   const r=await api('listEntries',{group:entryRound()});
   MYENT=r||[]; MYENT_AT=Date.now(); MYENT_KEY=key; return MYENT;
 }
+/** แดชบอร์ดสรุปบนหน้าลงทะเบียน
+ *  ระดับกลุ่มโรงเรียน = สรุปการลงทะเบียนของโรงเรียนในกลุ่ม
+ *  ระดับเขต          = สรุปการโอนตัวแทนที่กลุ่มส่งขึ้นมา                     */
+function entDrawDash(list, A){
+  const box=$('#entDash'); if(!box) return;
+  list=list||[]; A=A||{};
+  (DB.activities||[]).forEach(a=>{ if(!A[a.act_id]) A[a.act_id]=a; });
+  ENTSUM={list:list, A:A, tot:{}, got:{}, cats:[]};
+  /* เติมข้อมูลกลุ่มสาระให้ entSumShow('cat') ใช้ได้ด้วย */
+  const tot={}, got={}, seen={};
+  (actsOf()||[]).forEach(a=>{ const c=a.category||'อื่น ๆ'; tot[c]=(tot[c]||0)+1; });
+  list.forEach(e=>{ const c=(A[e.act_id]||{}).category||'อื่น ๆ';
+    const k=c+'|'+e.act_id; if(seen[k]) return; seen[k]=1; got[c]=(got[c]||0)+1; });
+  ENTSUM.tot=tot; ENTSUM.got=got; ENTSUM.cats=Object.keys(tot).sort((x,y)=>x.localeCompare(y,'th'));
+
+  const nStu=list.reduce((n,e)=>n+((e.students||[]).length),0);
+  const nAct=new Set(list.map(e=>String(e.act_id))).size;
+  const allAct=(actsOf()||[]).length;
+  const dist=(SCOPE==='ALL');
+
+  if(dist){
+    /* ระดับเขต — นับตามกลุ่มต้นทางที่โอนขึ้นมา */
+    const gAll=(DB.groups||[]).length;
+    const gSent=new Set(list.map(e=>String(e.from_group||'')).filter(Boolean)).size;
+    box.innerHTML=[
+      ['กลุ่มที่โอนตัวแทนแล้ว', gSent+'<span style="font-size:15.3px;font-weight:600;opacity:.6"> / '+gAll+'</span>',
+        'กลุ่มโรงเรียนทั้งหมด '+gAll+' กลุ่ม', "entDashShow('group')", 'ดูว่ากลุ่มใดโอนแล้ว กลุ่มใดยังไม่โอน'],
+      ['ทีมตัวแทนที่รับมา', list.length, 'จาก '+nAct+' รายการแข่งขัน', "entSumShow('acts')", 'ดูรายการตัวแทนทั้งหมด'],
+      ['นักเรียนตัวแทน', nStu, 'คน', "entSumShow('stu')", 'ดูรายชื่อนักเรียนตัวแทน'],
+      ['รายการที่มีตัวแทนแล้ว', nAct+'<span style="font-size:15.3px;font-weight:600;opacity:.6"> / '+allAct+'</span>',
+        'ยังไม่มีตัวแทน '+Math.max(0,allAct-nAct)+' รายการ', "entSumShow('cat')", 'ดูความคืบหน้าแยกตามกลุ่มสาระ']
+    ].map(statCard).join('');
+    return;
+  }
+  /* ระดับกลุ่มโรงเรียน — นับตามโรงเรียนสมาชิก */
+  const S=schoolsOf(SCOPE)||[];
+  const sent=new Set(list.map(e=>String(e.school_smis)));
+  const nSch=S.filter(x=>sent.has(String(x.smis))).length;
+  box.innerHTML=[
+    ['โรงเรียนที่สมัครแล้ว', nSch+'<span style="font-size:15.3px;font-weight:600;opacity:.6"> / '+S.length+'</span>',
+      'ยังไม่สมัคร '+Math.max(0,S.length-nSch)+' โรงเรียน', "entDashShow('school')", 'ดูว่าโรงเรียนใดสมัครแล้ว โรงเรียนใดยังไม่สมัคร'],
+    ['ทีมที่สมัครแล้ว', list.length, 'จาก '+nAct+' รายการแข่งขัน', "entSumShow('acts')", 'ดูรายการที่สมัครทั้งหมด'],
+    ['นักเรียนที่ส่งเข้าแข่ง', nStu, 'คน', "entSumShow('stu')", 'ดูรายชื่อนักเรียน'],
+    ['รายการที่มีผู้สมัคร', nAct+'<span style="font-size:15.3px;font-weight:600;opacity:.6"> / '+allAct+'</span>',
+      'ยังไม่มีผู้สมัคร '+Math.max(0,allAct-nAct)+' รายการ', "entSumShow('cat')", 'ดูความคืบหน้าแยกตามกลุ่มสาระ']
+  ].map(statCard).join('');
+}
+/** กดการ์ดแดชบอร์ด — ดูรายโรงเรียน (ระดับกลุ่ม) หรือรายกลุ่มโรงเรียน (ระดับเขต) */
+function entDashShow(what){
+  if(!ENTSUM) return;
+  const list=ENTSUM.list||[], A=ENTSUM.A||{};
+  const wide=()=>{const bx=document.querySelector('#modal .box'); if(bx) bx.classList.add('wide');};
+
+  if(what==='school'){
+    const S=schoolsOf(SCOPE)||[];
+    const by={}; list.forEach(e=>{ const k=String(e.school_smis);
+      (by[k]=by[k]||{n:0,stu:0}); by[k].n++; by[k].stu+=((e.students||[]).length); });
+    const rows=S.slice().sort((a,b)=>((by[String(b.smis)]||{}).n||0)-((by[String(a.smis)]||{}).n||0)
+      || String(cleanName(a.school_name)).localeCompare(String(cleanName(b.school_name)),'th'));
+    const done=rows.filter(x=>by[String(x.smis)]).length;
+    const html=`<div class="hint" style="margin-bottom:8px">สมัครแล้ว <b>${done}</b> จาก ${rows.length} โรงเรียน
+        · ยังไม่สมัคร <b style="color:var(--bad)">${rows.length-done}</b> โรงเรียน</div>
+      <div style="max-height:62vh;overflow:auto"><table><thead><tr>
+        <th>ที่</th><th>โรงเรียน</th><th>รายการที่สมัคร</th><th>นักเรียน</th><th>สถานะ</th></tr></thead><tbody>
+      ${rows.map((x,i)=>{ const b=by[String(x.smis)];
+        return `<tr style="${b?'':'background:var(--warn-soft)'}"><td class="num">${i+1}</td>
+          <td><b>${qq(cleanName(x.school_name))}</b></td>
+          <td class="num">${b? b.n : 0}</td><td class="num">${b? b.stu : 0}</td>
+          <td>${b? '<span class="pill ok">สมัครแล้ว</span>' : '<span class="pill w">ยังไม่สมัคร</span>'}</td></tr>`;
+      }).join('')}
+      </tbody></table></div>`;
+    openModal('การลงทะเบียนรายโรงเรียน · '+groupName(SCOPE), html);
+    $('#mOk').style.display='none'; wide(); return;
+  }
+  /* ระดับเขต — รายกลุ่มโรงเรียน */
+  const G=(DB.groups||[]);
+  const by={}; list.forEach(e=>{ const k=String(e.from_group||'');
+    if(!k) return; (by[k]=by[k]||{n:0,stu:0,acts:new Set()});
+    by[k].n++; by[k].stu+=((e.students||[]).length); by[k].acts.add(String(e.act_id)); });
+  const rows=G.slice().sort((a,b)=>((by[b.group_code]||{}).n||0)-((by[a.group_code]||{}).n||0)
+    || String(a.group_code).localeCompare(String(b.group_code)));
+  const done=rows.filter(x=>by[x.group_code]).length;
+  const html=`<div class="hint" style="margin-bottom:8px">โอนตัวแทนแล้ว <b>${done}</b> จาก ${rows.length} กลุ่ม
+      · ยังไม่โอน <b style="color:var(--bad)">${rows.length-done}</b> กลุ่ม</div>
+    <div style="max-height:62vh;overflow:auto"><table><thead><tr>
+      <th>ที่</th><th>กลุ่มโรงเรียน</th><th>ทีมตัวแทน</th><th>รายการ</th><th>นักเรียน</th><th>สถานะ</th></tr></thead><tbody>
+    ${rows.map((x,i)=>{ const b=by[x.group_code];
+      return `<tr style="${b?'':'background:var(--warn-soft)'}"><td class="num">${i+1}</td>
+        <td><b>${qq(x.group_name||x.group_code)}</b></td>
+        <td class="num">${b? b.n : 0}</td><td class="num">${b? b.acts.size : 0}</td><td class="num">${b? b.stu : 0}</td>
+        <td>${b? '<span class="pill ok">โอนแล้ว</span>' : '<span class="pill w">ยังไม่โอน</span>'}</td></tr>`;
+    }).join('')}
+    </tbody></table></div>`;
+  openModal('การโอนตัวแทนรายกลุ่มโรงเรียน', html);
+  $('#mOk').style.display='none'; wide();
+}
 let ENTSUM=null;
 /** กดการ์ดสรุป/ชิปกลุ่มสาระ แล้วเปิดดูรายละเอียดจริงในหน้าต่างย่อย */
 function entSumShow(what, cat){
@@ -10213,6 +10312,7 @@ function drawMyEntries(force){
                   title="${canDel?'ลบใบสมัครรายการนี้':'ปิดรับสมัครแล้ว — กรุณาแจ้งผู้ดูแลระบบของกลุ่มโรงเรียน'}"
                   onclick="delEntry('${e.entry_id}')">🗑️ ลบ</button></td>`;
 
+    if(!isSchool) entDrawDash(list, A);
     /* ---- บัญชีโรงเรียน : ไล่ตามรายการที่ตนเองสมัคร ---- */
     if(isSchool){
       const lb=$('#entShowAllLbl'); if(lb) lb.style.display='flex';
