@@ -6196,8 +6196,7 @@ function permNote(key,label){
 }
 function renderPerm(keepInput){
   const g=SCOPE!=='ALL';
-  $('#pmSub').textContent=(g?groupName(SCOPE):'ระดับเขต — สพป.อุดรธานี เขต 1')+
-    ' · ควบคุมว่าใครพิมพ์อะไรได้ตอนไหน';
+  $('#pmSub').textContent = g? groupName(SCOPE) : 'ระดับเขต — สพป.อุดรธานี เขต 1';
   const _pmn=$('#pmNote'); if(_pmn) _pmn.innerHTML = g
     ? 'ค่าที่ตั้งในหน้านี้ใช้กับ <b>'+groupName(SCOPE)+'</b> เท่านั้น และจะทับค่าที่เขตตั้งไว้'
     : 'ค่าที่ตั้งในหน้านี้เป็นค่าเริ่มต้นของทั้งเขต — กลุ่มโรงเรียนที่ต้องการต่างจากนี้ ตั้งทับได้ในเว็บของกลุ่มตนเอง';
@@ -6427,9 +6426,7 @@ function subCanCancel(r){
 function renderSubMgr(){
   if(!ME) return;
   const w=subWin();
-  $('#sbSub').textContent = subIsSchool()
-    ? 'ยื่นคำขอเปลี่ยนตัวนักเรียนหรือครูผู้ฝึกสอนของโรงเรียน'
-    : 'พิจารณาคำขอเปลี่ยนตัว และยื่นแทนโรงเรียนที่เข้าระบบไม่ได้';
+  $('#sbSub').textContent = subIsSchool()? schoolName(ME.scope) : (SCOPE==='ALL'? districtName() : groupName(SCOPE));
   $('#smListTitle').textContent = subIsSchool()? 'คำขอของโรงเรียน' : 'คำขอที่ยื่นเข้ามา';
   const nb=$('#smNewBtn');
   if(nb){ nb.style.display = (subCanFile() && w.open)? '' : 'none';
@@ -6740,9 +6737,7 @@ function renderAdmins(){
   if(ga) ga.style.display = (ME && ME.role==='district_admin' && isOwner())? '':'none';
   if(isOwner()){ searchAccounts(); loadResetRequests();
     if(ME && ME.role==='district_admin') loadGroupAdminApply(); }
-  $('#adSub').textContent = (ME&&ME.role==='group_admin')
-    ? 'ผู้ดูแลของ '+groupName(ME.scope)
-    : 'ผู้ดูแลระดับเขตและระดับกลุ่มทั้งหมด';
+  $('#adSub').textContent = (ME&&ME.role==='group_admin')? groupName(ME.scope) : districtName();
   $('#ad_rolewrap').style.display = (ME&&ME.role==='group_admin')? 'none':'';
   const sc=$('#ad_scope');
   sc.innerHTML=(DB.groups||[]).map(g=>`<option value="${g.group_code}">${g.group_name}</option>`).join('');
@@ -7265,9 +7260,7 @@ async function doRestore(){
 let BACKUP_DONE=false;
 function renderSeason(){
   const c=DB.config||{}, d=(ME&&ME.role==='district_admin');
-  $('#ssSub').textContent = d
-    ? 'ผู้ดูแลเขต · แก้ข้อมูลงานได้ทั้งเขต และล้างข้อมูลได้ทั้งเขตหรือเลือกเฉพาะกลุ่ม'
-    : 'ผู้ดูแลกลุ่ม · '+groupName(SCOPE)+' — สำรองและล้างข้อมูลได้เฉพาะกลุ่มของตนเอง';
+  $('#ssSub').textContent = d? districtName() : groupName(SCOPE);
   $('#ssCfgCard').style.display = d? '' : 'none';
   $('#ss_edition').value=c.edition||74;   $('#ss_year').value=c.academic_year||2569;
   $('#ss_district').value=c.district_name||''; $('#ss_event').value=c.event_name||'';
@@ -7969,8 +7962,7 @@ function makeCertMany(list){
 
 /* ---------- หลังบ้าน ---------- */
 function renderCertAdm(){
-  $('#caSub').textContent = SCOPE==='ALL'? 'ระดับเขต — เปิด/ปิดและตั้งค่าเทมเพลตกลาง'
-                                          : 'เว็บกลุ่ม — '+groupName(SCOPE)+' (เปิด/ปิดของกลุ่มเอง)';
+  $('#caSub').textContent = SCOPE==='ALL'? districtName() : groupName(SCOPE);
   $('#ca_minwrap').style.display = SCOPE==='ALL'?'':'none';
   const _csn=$('#caScopeNote'); if(_csn) _csn.innerHTML = SCOPE==='ALL'
     ? 'สวิตช์นี้คุมหน้าเว็บ<b>ระดับเขต</b> · แต่ละกลุ่มเปิด/ปิดของตัวเองแยกได้'
@@ -10350,11 +10342,7 @@ function drawMyEntries(force){
         โรงเรียนของท่านยังไม่ได้สมัครรายการใด — เลือกรายการแข่งขันด้านบนแล้วกด “+ เพิ่มผู้สมัคร”</td></tr>`);
       /* บอกวิธีแก้ชื่อให้ชัด ๆ เพราะครูหลายท่านหาปุ่มไม่เจอ */
       const sh=$('#entMineHow');
-      if(sh) sh.innerHTML = list.length
-        ? '✏️ <b>แก้ชื่อนักเรียนหรือครูผู้ฝึกสอน</b> — กดที่<b>ชื่อรายการ</b>ในตาราง หรือปุ่ม '
-          +'<b>“✏️ แก้ไขรายชื่อ”</b> ท้ายแถว แก้แล้วกดบันทึกได้ทันที '
-          +'· ปุ่ม <b>🗑️ ลบ</b> ใช้ยกเลิกใบสมัครได้เอง เฉพาะช่วงที่กลุ่มยังเปิดรับสมัคร'
-        : '';
+      if(sh) sh.innerHTML='';
       return;
     }
     /* มุมมองกลุ่ม/เขต — เอาแถบสรุปตามกลุ่มสาระออก เหลือเฉพาะตาราง เพราะมี 20 กว่ากลุ่มสาระ
@@ -10538,8 +10526,7 @@ function renderEntries(pre){
   /* ยังไม่ได้เลือกรายการ — ไม่ต้องขึ้นตารางรายชื่อให้รก บอกสั้น ๆ ว่าต้องทำอะไรก่อน */
   if(!act){
     if(tw) tw.style.display='none';
-    if(hint) hint.innerHTML='เลือกกลุ่มสาระหรือพิมพ์ค้นหาด้านบน แล้วเลือกรายการแข่งขัน '
-      +'จึงจะเพิ่มผู้สมัครและเห็นรายชื่อของรายการนั้นได้ · ภาพรวมที่สมัครไปแล้วทั้งหมดดูได้ที่ตารางด้านล่าง';
+    if(hint) hint.innerHTML='';
     if(ab2) ab2.disabled=true, ab2.style.opacity='.5', ab2.style.cursor='not-allowed';
     window.__ENT=[];
     drawMyEntries(false);
@@ -11694,10 +11681,8 @@ async function renderPromote(){
   $('#prTitle').textContent = grp ? 'โอนตัวแทนเข้าระดับเขต'
     : atGroup ? ('ตัวแทนเข้าเขต — ติดตามการโอนของ'+groupName(SCOPE))
               : 'รับโอนตัวแทนจากกลุ่มโรงเรียน';
-  $('#prSub').textContent = grp
-    ? 'ทีมที่ติดโควตาของกลุ่มจะถูกส่งขึ้นเป็นผู้สมัครระดับเขต พร้อมป้ายบอกกลุ่มต้นทางและอันดับ'
-    : atGroup ? 'เขตเห็นข้อมูลที่กลุ่มนี้โอนเข้ามา เปิด-ปิดช่วงเวลารับโอน และรีเซ็ตให้โอนใหม่ได้'
-              : 'ทีมที่กลุ่มโรงเรียนโอนขึ้นมา คือผู้เข้าแข่งขันรอบระดับเขต · ผลของรอบนี้จะได้ตัวแทนไปแข่งระดับภาค ดูที่เมนู “ตัวแทนเข้าภาค”';
+  $('#prSub').textContent = grp? groupName(SCOPE)
+    : atGroup ? groupName(SCOPE) : districtName();
   if(!ME) return;
   if(grp){ await loadPromotable(); return; }
   try{
@@ -12394,10 +12379,7 @@ async function renderJudgeApp(){
   $('#jaSelCard').style.display = (dist && ME.own)? '' : 'none';
   $('#jaNotify').style.display  = dist? '' : 'none';
   $('#jaImport').style.display  = dist? '' : 'none';
-  $('#jaSub').textContent = ME.role==='selector'
-    ? 'พิจารณาคุณสมบัติผู้สมัครเป็นกรรมการตัดสิน กลุ่มสาระ '+(ME.scope||'-')
-    : 'เปิด-ปิดรับสมัคร · ตั้งคณะกรรมการคัดเลือกรายกลุ่มสาระ · พิจารณาคุณสมบัติผู้สมัคร'
-      +' — ผู้สมัครกรอกใบสมัครที่หน้าเว็บสาธารณะระดับเขต เมนู “สมัครคณะกรรมการตัดสิน”';
+  $('#jaSub').textContent = ME.role==='selector'? ('กลุ่มสาระ '+(ME.scope||'-')) : districtName();
   try{ JAB = await api('listJudgeApplications',{}); }catch(e){
     $('#jaList').innerHTML=`<div class="note w"><span>⚠️</span><div>${e.message}</div></div>`; return; }
 
@@ -13654,8 +13636,7 @@ function openLogin(){ $('#app').style.display='none'; $('#loginView').style.disp
   document.body.classList.add('login-on');
   lgReset();                                   /* ล้างข้อความผิดพลาดของครั้งก่อน ไม่ให้ค้างหน้าจอ */
   lgHero(SCOPE);
-  $('#loginCtx').innerHTML = 'ใช้ชื่อผู้ใช้และรหัสผ่านของท่าน — ระบบจะพาไปยังระดับของบัญชีนั้นให้เอง'
-    + '<br><span class="hint">เขตพื้นที่ · กลุ่มโรงเรียน · โรงเรียน ใช้หน้าเข้าสู่ระบบเดียวกัน</span>';
+  $('#loginCtx').innerHTML = '';
   if(DEMO()) $('#loginCtx').innerHTML+='<br><br><b>โหมดตัวอย่าง</b> — ลองด้วย <code>admin</code>/<code>admin</code> หรือ <code>admin-g01</code>/<code>admin</code>';
 }
 function closeLogin(){ $('#loginView').style.display='none'; $('#app').style.display='grid';
