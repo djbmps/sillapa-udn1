@@ -7432,6 +7432,10 @@ function certStyleOf(t){
   const n=(v,d)=>{ const x=Number(v); return (x>0)? x : d; };
   /* size_small เป็นค่าของรุ่นก่อน ใช้เป็นค่าตั้งต้นให้ข้อความนำ/หน่วยงาน/วันที่ ถ้ายังไม่ได้แยกไว้ */
   const sm=n(t.size_small, 0);
+  /* เทมเพลตที่บันทึกไว้ก่อนมีตัวแก้ไขรายบรรทัด (ไม่มี y_intro) ใช้ลำดับเก่า คือรางวัลอยู่เหนือโรงเรียน
+     สลับให้เป็นลำดับมาตรฐาน “ชื่อ → โรงเรียน/หน่วยงาน → รางวัล” ให้อัตโนมัติ ทั้งระดับเขตและระดับกลุ่ม */
+  let yo=n(t.y_org, CERT_Y_DEF.org), yd=n(t.y_detail, CERT_Y_DEF.detail);
+  if(!(Number(t.y_intro)>0) && yo>yd){ const sw=yo; yo=yd; yd=sw; }
   return { font: String(t.font_family||'')||CERT_FONT_DEF,
            intro:  n(t.size_intro,  sm||CERT_SZ_DEF.intro),
            name:   n(t.size_name,   CERT_SZ_DEF.name),
@@ -7441,7 +7445,7 @@ function certStyleOf(t){
            sign:   n(t.size_sign,   CERT_SZ_DEF.sign),
            color:  String(t.text_color||'')||CERT_SZ_DEF.color,
            yi: n(t.y_intro, CERT_Y_DEF.intro), yn: n(t.y_name, CERT_Y_DEF.name),
-           yd: n(t.y_detail, CERT_Y_DEF.detail), yo: n(t.y_org, CERT_Y_DEF.org),
+           yd: yd, yo: yo,
            yt: n(t.y_date, CERT_Y_DEF.date) };
 }
 const PT=v=>(Number(v)*1.3333).toFixed(1)+'px';
