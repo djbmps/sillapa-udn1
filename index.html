@@ -1311,55 +1311,60 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
     <section class="page" id="p-entries">
       <div class="hd"><div><h2>ลงทะเบียนแข่งขัน</h2><p id="entSub"></p></div><span class="sp"></span>
         <button class="btn g sm" onclick="openEntryImport()">📥 นำเข้ารายชื่อจาก Excel</button>
-        <button class="btn g sm" onclick="printEntryList()">🖨️ พิมพ์ใบรายชื่อ</button></div>
+        <button class="btn g sm" onclick="printEntryList()">📄 ดาวน์โหลดใบสรุปรายการ</button></div>
 
       <!-- แจ้งช่วงเวลารับสมัครที่กลุ่มกำหนดไว้ -->
       <div id="entRegWin"></div>
 
-      <!-- แดชบอร์ดสรุป — ระดับกลุ่มสรุปการลงทะเบียน · ระดับเขตสรุปการโอนตัวแทน -->
-      <div class="grid g4" id="entDash" style="margin-bottom:16px"></div>
+      <!-- ① ลงทะเบียน — งานหลักของหน้านี้ จึงอยู่บนสุด -->
+      <div class="card" style="margin-bottom:14px"><div class="ch"><h3>① เพิ่มทีมผู้เข้าแข่งขัน</h3></div>
+        <div class="cb">
+          <div class="row" style="margin-bottom:7px">
+            <select id="entCat" onchange="entFilterActs()"
+                    style="flex:1;min-width:220px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff"></select>
+            <input id="entQ" placeholder="🔎 พิมพ์ชื่อรายการ / รหัส / ระดับชั้น…" oninput="entFilterActs()"
+                   style="flex:1;min-width:220px;padding:9px 13px;border:1px solid var(--line);border-radius:10px">
+            <button class="btn g sm" onclick="entClearFilter()">ล้างตัวกรอง</button>
+          </div>
+          <div class="row">
+            <select id="entAct" onchange="renderEntries()" style="flex:1;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff"></select>
+            <button class="btn" id="entAddBtn" onclick="editEntry(null)">+ เพิ่มผู้สมัคร</button>
+          </div>
+          <div class="hint" id="entActCount" style="margin:6px 0 0"></div>
+          <div class="hint" id="entPickHint" style="margin:4px 0 0"></div>
+        </div></div>
 
-      <!-- กล่องตัวอย่างบัญชีรายชื่อก่อนพิมพ์ — เวลาพิมพ์จะพิมพ์เฉพาะกล่องนี้ -->
-      <div id="entPrintArea" class="printarea"></div>
-
-      <!-- เลือกรายการที่จะสมัครใหม่ ไว้บนสุดเพราะเป็นงานที่ทำบ่อยที่สุด
-           ปุ่ม “+ เพิ่มผู้สมัคร” อยู่ติดกับช่องเลือกรายการ เพื่อให้เห็นว่ากำลังเพิ่มให้รายการใด -->
-      <label style="font-size:13.8px;font-weight:600;display:block;margin-bottom:5px">เลือกรายการที่จะสมัคร</label>
-      <!-- กรองก่อนเลือก — รายการมี 187 รายการ ถ้าไล่หาในลิสต์เดียวจะหายาก -->
-      <div class="row" style="margin-bottom:7px">
-        <select id="entCat" onchange="entFilterActs()"
-                style="flex:1;min-width:220px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff"></select>
-        <input id="entQ" placeholder="🔎 พิมพ์ชื่อรายการ / รหัส / ระดับชั้น…" oninput="entFilterActs()"
-               style="flex:1;min-width:220px;padding:9px 13px;border:1px solid var(--line);border-radius:10px">
-        <button class="btn g sm" onclick="entClearFilter()">ล้างตัวกรอง</button>
-      </div>
-      <div class="row" style="margin-bottom:6px">
-        <select id="entAct" onchange="renderEntries()" style="flex:1;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff"></select>
-        <button class="btn" id="entAddBtn" onclick="editEntry(null)">+ เพิ่มผู้สมัคร</button>
-      </div>
-      <div class="hint" id="entActCount" style="margin:-2px 0 8px"></div>
-      <div class="hint" id="entPickHint" style="margin-bottom:14px"></div>
-      <!-- ตารางผู้สมัครรายรายการ — ขึ้นเฉพาะเมื่อเลือกรายการแล้ว และซ่อนในหน้าจอของบัญชีโรงเรียน -->
-      <div class="card" id="entTblWrap" style="margin-bottom:18px;display:none">
+      <!-- ตารางผู้สมัครรายรายการ — ขึ้นเฉพาะเมื่อเลือกรายการแล้ว -->
+      <div class="card" id="entTblWrap" style="margin-bottom:14px;display:none">
         <div class="ch"><h3 id="entTblTitle">ผู้สมัครในรายการที่เลือก</h3><span class="sp"></span>
           <span class="hint" id="entTblCount"></span>
           <button class="btn g sm" onclick="entPickClear()">✕ ปิดรายการนี้</button></div>
         <div class="cb" style="padding:0;overflow:auto;max-height:50vh"><table id="entTbl"></table></div></div>
 
-      <!-- รายการที่สมัครไปแล้วทั้งหมด — ให้โรงเรียนตรวจทานได้โดยไม่ต้องไล่เลือกทีละรายการ -->
+      <!-- ② สรุปภาพรวม -->
+      <div class="grid g4" id="entDash" style="margin-bottom:14px"></div>
+
+      <!-- ③ ผลการสมัคร — สลับมุมมองได้ -->
       <div class="card"><div class="ch">
-        <h3 id="entMineTitle">รายการที่สมัครแล้ว</h3><span class="sp"></span>
-        <span class="hint" id="entMineCount"></span>
-        <button class="btn g sm" onclick="entExport()">⬇ ดาวน์โหลด Excel</button>
-        <button class="btn g sm" onclick="drawMyEntries(1)">↻ ตรวจสอบอีกครั้ง</button></div>
+        <h3 id="entMineTitle">ผลการสมัคร</h3><span class="sp"></span>
+        <span class="hint" id="entMineCount"></span></div>
         <div class="cb" style="padding-bottom:0">
+          <div class="row" id="entViewBar" style="margin-bottom:10px">
+            <span class="hint">แยกตาม</span>
+            <button class="btn sm" id="evAct"  onclick="entSetView('act')">กิจกรรม</button>
+            <button class="btn g sm" id="evSch" onclick="entSetView('school')">โรงเรียน</button>
+            <button class="btn g sm" id="evCat" onclick="entSetView('cat')">กลุ่มสาระ</button>
+          </div>
           <div id="entSummary" style="margin-bottom:10px"></div>
           <div class="hint" id="entMineHow" style="margin-bottom:10px"></div>
           <label id="entShowAllLbl" style="display:none;gap:8px;align-items:center;font-size:14.8px;cursor:pointer">
             <input type="checkbox" id="entShowAll" onchange="drawMyEntries()" style="width:17px;height:17px">
             แสดง<b>รายการที่ยังไม่ได้สมัคร</b>ด้วย เพื่อตรวจว่าตกหล่นรายการใดหรือไม่</label>
         </div>
-        <div class="cb" style="padding:0;overflow:auto;max-height:56vh"><table id="entMine"></table></div></div>
+        <div class="cb" style="padding:0;overflow:auto;max-height:60vh"><table id="entMine"></table></div></div>
+
+      <!-- กล่องตัวอย่างใบสรุปรายการก่อนพิมพ์ — เวลาพิมพ์จะพิมพ์เฉพาะกล่องนี้ -->
+      <div id="entPrintArea" class="printarea" style="margin-top:14px"></div>
     </section>
 
     <!-- ---------- ให้คะแนน ---------- -->
@@ -10036,6 +10041,13 @@ function entryRound(){ return SCOPE==='ALL' ? 'DISTRICT' : SCOPE; }
    โรงเรียนเห็นเฉพาะของตนเอง กลุ่มเห็นทั้งกลุ่ม (เซิร์ฟเวอร์บังคับขอบเขตให้อยู่แล้ว)
    มีไว้ให้ตรวจทานว่าลงรายการใดไปแล้วบ้าง โดยไม่ต้องไล่เลือกทีละรายการจากช่องด้านล่าง */
 let MYENT=null, MYENT_AT=0, MYENT_KEY='';
+/** มุมมองตาราง “ผลการสมัคร” ของผู้ดูแลกลุ่ม/เขต — act | school | cat */
+let ENT_VIEW='act';
+function entSetView(v){ ENT_VIEW=v; entViewBtns(); drawMyEntries(); }
+function entViewBtns(){
+  const m={act:'evAct', school:'evSch', cat:'evCat'};
+  Object.keys(m).forEach(k=>{ const b=$('#'+m[k]); if(b) b.className='btn'+(k===ENT_VIEW?'':' g')+' sm'; });
+}
 async function myEntries(force){
   const key=entryRound()+'|'+(ME? ME.role+':'+ME.scope : '');
   if(MYENT && !force && MYENT_KEY===key && Date.now()-MYENT_AT<120000) return MYENT;
@@ -10280,7 +10292,7 @@ function drawMyEntries(force){
   const box=$('#entMine'); if(!box) return;
   const isSchool=!!(ME&&ME.role==='school');
   const cnt=$('#entMineCount'), ttl=$('#entMineTitle');
-  if(ttl) ttl.textContent = isSchool? 'รายการที่โรงเรียนของท่านสมัครแล้ว' : 'รายการที่สมัครแล้ว แยกตามกิจกรรม';
+  if(ttl) ttl.textContent = isSchool? 'รายการที่โรงเรียนของท่านสมัครแล้ว' : 'ผลการสมัคร';
   if(cnt) cnt.textContent='กำลังโหลด…';
   myEntries(force).then(list=>{
     const S=schoolsOf('ALL'), A={};
@@ -10307,6 +10319,7 @@ function drawMyEntries(force){
     if(!isSchool) entDrawDash(list, A);
     /* ---- บัญชีโรงเรียน : ไล่ตามรายการที่ตนเองสมัคร ---- */
     if(isSchool){
+      const vb0=$('#entViewBar'); if(vb0) vb0.style.display='none';
       const lb=$('#entShowAllLbl'); if(lb) lb.style.display='flex';
       entDrawSummary(list, A);
       const showAll=(($('#entShowAll')||{}).checked);
@@ -10350,24 +10363,39 @@ function drawMyEntries(force){
     if($('#entShowAllLbl')) $('#entShowAllLbl').style.display='none';
     if($('#entSummary')) $('#entSummary').innerHTML='';
     if($('#entMineHow')) $('#entMineHow').innerHTML='';
-    /* ---- ผู้ดูแลกลุ่ม/เขต : จัดกลุ่มตามกิจกรรม แล้วไล่รายโรงเรียนในแต่ละกิจกรรม ---- */
-    const byAct={}, ord=[];
-    list.forEach(e=>{ const k=String(e.act_id);
-      if(!byAct[k]){ byAct[k]=[]; ord.push(k); } byAct[k].push(e); });
-    ord.sort((x,y)=>{ const ax=A[x]||{}, ay=A[y]||{};
-      return String(ax.category||'').localeCompare(String(ay.category||''),'th')
-        || String(ax.act_code||x).localeCompare(String(ay.act_code||y)); });
-    const head=['ที่','โรงเรียน','นักเรียน','ครูผู้ฝึกสอน','สถานะ','จัดการ'];
-    tbl(box, head, ord.map(k=>{ const a=A[k]||{}, es=byAct[k].slice()
-        .sort((x,y)=>String(nameOf(x.school_smis)).localeCompare(String(nameOf(y.school_smis)),'th'));
+    /* ---- ผู้ดูแลกลุ่ม/เขต : สลับมุมมองได้ กิจกรรม / โรงเรียน / กลุ่มสาระ ---- */
+    const vb=$('#entViewBar'); if(vb) vb.style.display='';
+    entViewBtns();
+    const view=ENT_VIEW;
+    const empty=`ยังไม่มีโรงเรียนใดในกลุ่มสมัครเข้าแข่งขัน`;
+    const actOf=e=>A[e.act_id]||{};
+    const keyOf = e => view==='school' ? qq(nameOf(e.school_smis))
+                     : view==='cat'    ? qq(String(actOf(e).category||'อื่น ๆ'))
+                     : qq(String(actOf(e).act_name||e.act_id))
+                        +' <span class="hint">· '+qq(String(actOf(e).level||''))+' · '+qq(String(actOf(e).category||''))+'</span>';
+    const G={}, ord=[];
+    list.forEach(e=>{ const k=keyOf(e); if(!G[k]){ G[k]=[]; ord.push(k); } G[k].push(e); });
+    ord.sort((x,y)=>String(x).replace(/<[^>]*>/g,'').localeCompare(String(y).replace(/<[^>]*>/g,''),'th'));
+
+    const head = view==='act'
+      ? ['ที่','โรงเรียน','นักเรียน','ครูผู้ฝึกสอน','สถานะ','จัดการ']
+      : ['ที่','รายการแข่งขัน','นักเรียน','ครูผู้ฝึกสอน','สถานะ','จัดการ'];
+    tbl(box, head, ord.map(k=>{
+      const es=G[k].slice().sort((x,y)=> view==='act'
+        ? String(nameOf(x.school_smis)).localeCompare(String(nameOf(y.school_smis)),'th')
+        : String(actOf(x).act_name||'').localeCompare(String(actOf(y).act_name||''),'th'));
+      const nStu=es.reduce((n,e)=>n+((e.students||[]).length),0);
       return `<tr><td colspan="${head.length}" style="background:var(--line-2);font-weight:700">
-          ${qq(a.act_name||k)} <span class="hint">· ${qq(a.level||'')} · ${qq(a.category||'')}</span>
-          <span class="pill ok" style="margin-left:6px">${es.length} ทีม</span></td></tr>`+
-        es.map((e,i)=>`<tr><td class="num" style="color:var(--ink-3)">${i+1}</td>
-          <td><b>${qq(nameOf(e.school_smis))}</b>${e.from_group?'<br><span class="pill i">ตัวแทน '+qq(groupName(e.from_group))+'</span>':''}</td>`
-          +cell(e)+`</tr>`).join('');
-    }).join('') || `<tr><td colspan="${head.length}" style="padding:24px;text-align:center;color:var(--ink-3)">
-      ยังไม่มีโรงเรียนใดในกลุ่มสมัครเข้าแข่งขัน</td></tr>`);
+          ${k} <span class="pill ok" style="margin-left:6px">${es.length} ทีม</span>
+          <span class="hint">· นักเรียน ${nStu} คน</span></td></tr>`+
+        es.map((e,i)=>{ const a=actOf(e);
+          const c1 = view==='act'
+            ? `<b>${qq(nameOf(e.school_smis))}</b>${e.from_group?'<br><span class="pill i">ตัวแทน '+qq(groupName(e.from_group))+'</span>':''}`
+            : `<b>${qq(a.act_name||e.act_id)}</b><div class="hint">${qq(a.level||'')}${view==='cat'? '' : ' · '+qq(a.category||'')}`
+              +`${view==='school'? '' : ' · '+qq(nameOf(e.school_smis))}</div>`;
+          return `<tr><td class="num" style="color:var(--ink-3)">${i+1}</td><td>${c1}</td>`+cell(e)+`</tr>`;
+        }).join('');
+    }).join('') || `<tr><td colspan="${head.length}" style="padding:24px;text-align:center;color:var(--ink-3)">${empty}</td></tr>`);
   }).catch(e=>{ if(cnt) cnt.textContent=''; box.innerHTML='<tbody><tr><td style="padding:18px;color:var(--bad)">โหลดไม่สำเร็จ — '+qq(e.message||e)+'</td></tr></tbody>'; });
 }
 /* ---------- พิมพ์บัญชีรายชื่อผู้สมัคร (ปุ่ม 🖨️ พิมพ์ใบรายชื่อ) ----------
