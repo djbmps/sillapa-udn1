@@ -8927,15 +8927,16 @@ function renderHome(){
   const nExp=S.filter(x=>x.is_expansion==='Y').length;
   const actSub='เปิดแข่ง '+A.filter(a=>a.status==='เปิด').length+' รายการ';
   const stats = SCOPE==='ALL'
+    /* ตัดการ์ด “โรงเรียนขยายโอกาส” ออกจากหน้าแรกแล้ว — ดูได้ในตารางโรงเรียนที่มีป้ายกำกับอยู่แล้ว */
     ? [['โรงเรียนในเขต',S.length,'4 อำเภอ · 20 กลุ่ม',"go('gsites')",'ดูกลุ่มโรงเรียนทั้ง 20 กลุ่ม'],
        ['นักเรียนทั้งหมด',nStu,'ข้อมูล DMC '+DMC_ASOF,"goEntrants('school')",'ดูรายชื่อแยกตามโรงเรียน'],
-       ['โรงเรียนขยายโอกาส',nExp,'ลงรายการ ม.1-3 ได้',"go('gsites')",'ดูกลุ่มโรงเรียนทั้ง 20 กลุ่ม'],
        ['รายการแข่งขัน',A.length,actSub,"go('acts')",'ดูรายการแข่งขันทั้งหมด']]
     : [['โรงเรียนสมาชิก',S.length,groupName(SCOPE),"statJump('homeGroups')",'ดูรายชื่อโรงเรียนในกลุ่ม'],
        ['นักเรียนในกลุ่ม',nStu,'ข้อมูล DMC '+DMC_ASOF,"statJump('homeGroups')",'ดูรายชื่อโรงเรียนในกลุ่ม'],
-       ['โรงเรียนขยายโอกาส',nExp,'ลงรายการ ม.1-3 ได้',"statJump('homeGroups')",'ดูรายชื่อโรงเรียนในกลุ่ม'],
        ['รายการแข่งขัน',A.length,actSub,"go('acts')",'ดูรายการแข่งขันทั้งหมด']];
-  $('#homeStats').innerHTML=stats.map(statCard).join('');
+  const hs=$('#homeStats');
+  hs.className='grid g'+Math.min(4,Math.max(2,stats.length));   /* เหลือ 3 การ์ด ให้จัดคอลัมน์ใหม่ไม่ให้มีช่องว่าง */
+  hs.innerHTML=stats.map(statCard).join('');
   /* เว็บระดับเขตไม่ต้องมีตารางกลุ่มโรงเรียนในหน้าแรก — ใช้ปุ่ม “เข้าเว็บกลุ่มโรงเรียน” บนแถบบนแทน
      ส่วนเว็บของกลุ่มยังแสดง “โรงเรียนสมาชิก” ไว้เหมือนเดิม */
   const gcard=$('#homeGroupCard'), grid2=$('#homeGrid2'), hideG = (SCOPE==='ALL');
