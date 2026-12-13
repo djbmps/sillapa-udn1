@@ -2446,9 +2446,24 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
                 <option value="ทองแดง">เหรียญทองแดงขึ้นไป</option><option value="เงิน">เหรียญเงินขึ้นไป</option>
                 <option value="ทอง">เหรียญทองเท่านั้น</option></select></div>
           </div>
-          <div class="fld"><label id="ca_numlbl">รูปแบบเลขที่เกียรติบัตร</label>
-            <input id="ca_numfmt" placeholder="74/สพป.อด.1/{seq:04d}">
-            <div class="hint" id="ca_numhint"></div></div>
+          <!-- เลขที่เกียรติบัตร — กรอกเป็นภาษาคนแทนรูปแบบ {seq:04d} -->
+          <div class="fld"><label id="ca_numlbl">เลขที่เกียรติบัตร</label>
+            <div class="row" style="gap:8px;align-items:flex-end">
+              <div style="flex:2;min-width:200px">
+                <div class="hint" style="margin-bottom:3px">ข้อความนำหน้าเลข</div>
+                <input id="ca_numpre" placeholder="เช่น 74/สพป.อด.1/" oninput="caNumSync()"></div>
+              <div style="width:150px">
+                <div class="hint" style="margin-bottom:3px">เลขลำดับกี่หลัก</div>
+                <select id="ca_numdig" onchange="caNumSync()">
+                  <option value="3">3 หลัก (001)</option>
+                  <option value="4" selected>4 หลัก (0001)</option>
+                  <option value="5">5 หลัก (00001)</option></select></div>
+            </div>
+            <div class="note i" style="margin-top:8px"><span>🔖</span><div id="ca_numhint"></div></div>
+            <details style="margin-top:6px"><summary class="hint" style="cursor:pointer">สำหรับผู้ชำนาญ — พิมพ์รูปแบบเอง</summary>
+              <input id="ca_numfmt" placeholder="74/สพป.อด.1/{seq:04d}" oninput="caNumSplit()" style="margin-top:6px">
+              <div class="hint" style="margin-top:4px">ใช้ <code>{seq:04d}</code> แทนตำแหน่งเลขลำดับ
+                จะวางไว้ตรงไหนของข้อความก็ได้</div></details></div>
           
         </div></div>
 
@@ -7963,19 +7978,17 @@ function renderCertAdm(){
     $('#ca_date').value=cc.event_date||''; $('#ca_min').value=cc.min_medal||'';
     /* เลขที่เกียรติบัตร — เขตกำหนดของเขต · กลุ่มกำหนดของกลุ่มเอง (เว้นว่าง = ใช้ของเขต) */
     const dft=cc.district_number_format||'74/{seq:04d}';
+    CA_DFT_NUM=dft;
     if(SCOPE==='ALL'){
-      $('#ca_numlbl').textContent='รูปแบบเลขที่เกียรติบัตรของเขต';
+      $('#ca_numlbl').textContent='เลขที่เกียรติบัตรของเขต';
       $('#ca_numfmt').value=dft;
-      $('#ca_numfmt').placeholder='74/สพป.อด.1/{seq:04d}';
-      $('#ca_numhint').innerHTML='<code>{seq:04d}</code> คือเลขลำดับ 4 หลัก (0001, 0002, …) '+
-        '· ตัวอย่างที่จะพิมพ์จริง: <b>'+qq(certNo({seq:1},{number_format:dft}))+'</b>';
+      $('#ca_numpre').placeholder='เช่น 74/สพป.อด.1/';
     } else {
-      $('#ca_numlbl').textContent='รูปแบบเลขที่เกียรติบัตรของ '+groupName(SCOPE);
+      $('#ca_numlbl').textContent='เลขที่เกียรติบัตรของ '+groupName(SCOPE);
       $('#ca_numfmt').value = (cc.number_format===dft) ? '' : (cc.number_format||'');
-      $('#ca_numfmt').placeholder=dft+'  (เว้นว่าง = ใช้ของเขต)';
-      $('#ca_numhint').innerHTML='ตั้งของกลุ่มเองได้ เพื่อไม่ให้เลขที่ซ้ำกับกลุ่มอื่น เช่น '+
-        '<code>74/'+qq(SCOPE)+'/{seq:04d}</code> · <b>เว้นว่าง</b> = ใช้รูปแบบของเขต ('+qq(dft)+')';
+      $('#ca_numpre').placeholder='เว้นว่าง = ใช้ของเขต · เช่น 74/'+SCOPE+'/';
     }
+    caNumSplit();
     caToggle();
     $('#caTabs').innerHTML=['student','coach','judge','staff'].map((t,i)=>
       `<button class="tab ${t===CURTPL?'on':''}" onclick="pickTpl(this,'${t}')">${TYPE_TH[t]}</button>`).join('');
@@ -8472,14 +8485,45 @@ async function saveTpl(){
     alert('บันทึกเทมเพลต '+TYPE_TH[CURTPL]+' แล้ว');
   }catch(e){ alert(e.message); }
 }
+/* ---------- เลขที่เกียรติบัตร ----------
+   ผู้ใช้กรอก “ข้อความนำหน้า” กับ “จำนวนหลัก” ระบบประกอบเป็นรูปแบบ {seq:0Nd} ให้เอง */
+let CA_DFT_NUM='74/{seq:04d}';
+/** แยกรูปแบบเต็มออกเป็นข้อความนำหน้า + จำนวนหลัก แล้วเติมลงช่องที่อ่านง่าย */
+function caNumSplit(){
+  const raw=String((($('#ca_numfmt')||{}).value)||'');
+  const m=raw.match(/^(.*)\{seq:0(\d)d\}(.*)$/);
+  const pre=$('#ca_numpre'), dg=$('#ca_numdig');
+  if(m){ if(pre) pre.value=m[1]+(m[3]||''); if(dg) dg.value=m[2]; }
+  else if(!raw){ if(pre) pre.value=''; }
+  else { if(pre) pre.value=raw; }
+  caNumShow();
+}
+/** ผู้ใช้แก้ช่องที่อ่านง่าย → ประกอบกลับเป็นรูปแบบเต็ม */
+function caNumSync(){
+  const pre=String((($('#ca_numpre')||{}).value)||'');
+  const d=String((($('#ca_numdig')||{}).value)||'4');
+  const f=$('#ca_numfmt');
+  if(f) f.value = pre? (pre+'{seq:0'+d+'d}') : '';
+  caNumShow();
+}
+/** บรรทัดตัวอย่างใต้ช่อง — เห็นเลขจริงที่จะพิมพ์ */
+function caNumShow(){
+  const box=$('#ca_numhint'); if(!box) return;
+  const raw=String((($('#ca_numfmt')||{}).value)||'').trim();
+  const use=raw||CA_DFT_NUM;
+  const ex=n=>qq(certNo({seq:n},{number_format:use}));
+  box.innerHTML='<b>ใบแรก ๆ จะได้เลขที่</b> '+ex(1)+' · '+ex(2)+' · '+ex(37)+
+    (raw? '' : ' <span class="hint">(ยังไม่ได้ตั้งของกลุ่ม — ใช้รูปแบบของเขต)</span>');
+}
 async function saveCertCfg(){
   if(!ME) return alert('กรุณาเข้าสู่ระบบก่อน');
   try{
     const nf=$('#ca_numfmt').value.trim();
     /* เว้นว่างได้เฉพาะของกลุ่ม (= ใช้ของเขต) · ของเขตต้องมีรูปแบบเสมอ */
-    if(SCOPE==='ALL' && !nf) return alert('กรุณากรอกรูปแบบเลขที่เกียรติบัตรของเขต');
+    if(SCOPE==='ALL' && !nf) return alert('กรุณากรอกข้อความนำหน้าเลขที่เกียรติบัตรของเขต เช่น 74/สพป.อด.1/');
     if(nf && nf.indexOf('{seq:')<0)
-      return alert('รูปแบบเลขที่เกียรติบัตรต้องมี {seq:04d} สำหรับเลขลำดับ\n\nเช่น 74/สพป.อด.1/{seq:04d}');
+      return alert('ยังไม่มีตำแหน่งเลขลำดับในเลขที่เกียรติบัตร\n\n'
+        +'กรุณากรอกช่อง “ข้อความนำหน้าเลข” แล้วเลือกจำนวนหลัก ระบบจะต่อเลขลำดับให้เอง');
     await api('saveCertConfig',{scope:SCOPE, cert_open:$('#ca_open').checked?'Y':'N',
       cert_open_note:$('#ca_note').value.trim(), cert_event_date:$('#ca_date').value.trim(),
       cert_min_medal:$('#ca_min').value, cert_number_format:nf});
