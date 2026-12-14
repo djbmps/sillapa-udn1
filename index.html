@@ -2397,18 +2397,12 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
             <div class="fld"><label>ปีการศึกษา (พ.ศ.)</label><input id="ss_year" type="number" oninput="ssName()"></div>
             <div class="fld"><label>ชื่อเขตพื้นที่</label><input id="ss_district"></div>
           </div>
-          <div class="fld"><label>ชื่องาน (เว้นว่างระบบจะตั้งให้จากครั้งที่และปีการศึกษา)</label>
-            <input id="ss_event" placeholder="งานศิลปหัตถกรรมนักเรียน ครั้งที่ 75 ปีการศึกษา 2570"></div>
-          <div class="grid g3">
-            <div class="fld"><label>วันที่จัดการแข่งขัน — ตั้งแต่วันที่</label><div id="ss_open_wrap"></div></div>
-            <div class="fld"><label>ถึงวันที่</label><div id="ss_close_wrap"></div></div>
-            <div class="fld"><label>เส้นตายกลุ่มส่งตัวแทนเข้าเขต</label>
-              </div>
-          </div>
-          <div class="fld"><label>รูปแบบเลขที่เกียรติบัตร</label>
-            </div>
-          <div class="row"><button class="btn" onclick="saveSeason()">บันทึกข้อมูลงาน</button>
-            </div>
+          <div class="hint" style="margin:-2px 0 13px">ชื่องาน <b id="ssEvPv"></b><br>
+            วันที่จัดการแข่งขันและชื่องานที่พิมพ์บนเอกสาร ตั้งที่เมนู
+            <a href="javascript:void(0)" onclick="go('site')"><b>หน้าเว็บ &amp; แบนเนอร์</b></a> ·
+            เลขที่เกียรติบัตร ตั้งที่เมนู
+            <a href="javascript:void(0)" onclick="go('certadm')"><b>ระบบเกียรติบัตร</b></a></div>
+          <div class="row"><button class="btn" onclick="saveSeason()">บันทึกข้อมูลงาน</button></div>
         </div></div>
 
       <div class="card" style="margin-bottom:14px"><div class="ch"><h3>② สำรองข้อมูลก่อนล้างเสมอ</h3>
@@ -2417,9 +2411,7 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
           
           <div class="row">
             <button class="btn" onclick="downloadBackup()">⬇️ สำรองทั้งหมด (.json)</button>
-            <button class="btn g" onclick="exportResultsCsv()">⬇️ ผลการแข่งขัน (.csv)</button>
-            <button class="btn g" onclick="exportMedalCsv()">⬇️ ตารางเหรียญ (.csv)</button>
-            <button class="btn g" onclick="exportEntriesCsv()">⬇️ รายชื่อผู้สมัคร (.csv)</button>
+            <button class="btn g" onclick="go('backup')">ไฟล์สำรองแบบอื่นและการกู้คืน →</button>
           </div>
           <div class="hint" style="margin-top:9px" id="ssBkNote"></div>
         </div></div>
@@ -7299,8 +7291,7 @@ function renderSeason(){
   $('#ssSub').textContent = d? districtName() : groupName(SCOPE);
   $('#ssCfgCard').style.display = d? '' : 'none';
   $('#ss_edition').value=c.edition||74;   $('#ss_year').value=c.academic_year||2569;
-  $('#ss_district').value=c.district_name||''; $('#ss_event').value=c.event_name||'';
-  dateSelSet('ss_open', c.open_at||''); dateSelSet('ss_close', c.close_at||'');
+  $('#ss_district').value=c.district_name||''; ssName();
   $('#ss_newed').value=Number(c.edition||74)+1;
   $('#ss_newyear').value=Number(c.academic_year||2569)+1;
   /* ผู้ดูแลกลุ่มไม่มีสิทธิ์เริ่มปีการศึกษาใหม่ */
@@ -7309,24 +7300,27 @@ function renderSeason(){
   if(!d && $('#ss_level').value==='season') $('#ss_level').value='scores';
   ssLevel(); ssBackupState();
 }
+/** ชื่องานที่จะบันทึก — ตั้งให้อัตโนมัติจากครั้งที่และปีการศึกษา
+    แต่ถ้าเขตพิมพ์ชื่องานเองไว้ที่หน้า “หน้าเว็บ & แบนเนอร์” จะไม่เขียนทับให้ */
+function ssEventName(){
+  const e=($('#ss_edition').value||'').trim(), y=($('#ss_year').value||'').trim();
+  const cur=String((DB.config||{}).event_name||'').trim();
+  if(cur && !/^งานศิลปหัตถกรรมนักเรียน ครั้งที่ \d+ ปีการศึกษา \d+$/.test(cur)) return cur;
+  return 'งานศิลปหัตถกรรมนักเรียน ครั้งที่ '+e+' ปีการศึกษา '+y;
+}
 function ssName(){
-  const e=$('#ss_edition').value, y=$('#ss_year').value;
-  const cur=$('#ss_event').value.trim();
-  if(!cur || /^งานศิลปหัตถกรรมนักเรียน ครั้งที่ \d+ ปีการศึกษา \d+$/.test(cur))
-    $('#ss_event').value='งานศิลปหัตถกรรมนักเรียน ครั้งที่ '+e+' ปีการศึกษา '+y;
+  const pv=$('#ssEvPv'); if(pv) pv.textContent=ssEventName();
 }
 async function saveSeason(){
   if(!ME) return alert('กรุณาเข้าสู่ระบบก่อน');
   const ed=$('#ss_edition').value.trim(), yr=$('#ss_year').value.trim();
   if(!ed||!yr) return alert('กรุณากรอกครั้งที่และปีการศึกษา');
   try{
-    await api('saveSeason',{edition:ed, academic_year:yr,
-      district_name:$('#ss_district').value.trim(),
-      event_name:$('#ss_event').value.trim()||('งานศิลปหัตถกรรมนักเรียน ครั้งที่ '+ed+' ปีการศึกษา '+yr),
-      open_at:dateSelVal('ss_open'), close_at:dateSelVal('ss_close')});
-    dbCfg({edition:ed, academic_year:yr, district_name:$('#ss_district').value.trim(),
-      event_name:$('#ss_event').value.trim()||('งานศิลปหัตถกรรมนักเรียน ครั้งที่ '+ed+' ปีการศึกษา '+yr),
-      open_at:dateSelVal('ss_open'), close_at:dateSelVal('ss_close')});
+    /* วันที่จัดการแข่งขันเป็นของหน้า “หน้าเว็บ & แบนเนอร์” ส่งค่าเดิมกลับไปเพื่อไม่ให้ถูกล้าง */
+    const c0=DB.config||{}, ev=ssEventName(), dn=$('#ss_district').value.trim();
+    await api('saveSeason',{edition:ed, academic_year:yr, district_name:dn, event_name:ev,
+      open_at:c0.open_at||'', close_at:c0.close_at||''});
+    dbCfg({edition:ed, academic_year:yr, district_name:dn, event_name:ev});
     applyScope(); renderAll(); bootBG();
     alert('บันทึกแล้ว — ครั้งที่ '+ed+' ปีการศึกษา '+yr);
   }catch(e){ alert(e.message); }
