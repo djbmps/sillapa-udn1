@@ -1435,6 +1435,9 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
         <input id="pbQ" placeholder="ค้นหารายการแข่งขัน / กลุ่มสาระ" oninput="drawPubList()"
                style="flex:1;min-width:230px;padding:9px 12px;border:1px solid var(--line);border-radius:10px">
         <label style="display:flex;gap:8px;align-items:center;font-size:14.8px;font-weight:600;cursor:pointer">
+          <input type="checkbox" id="pbOnlyEnt" onchange="drawPubList()" style="width:18px;height:18px">
+          เฉพาะรายการที่มีผู้สมัคร</label>
+        <label style="display:flex;gap:8px;align-items:center;font-size:14.8px;font-weight:600;cursor:pointer">
           <input type="checkbox" id="pbOnlyPub" onchange="drawPubList()" style="width:18px;height:18px">
           เฉพาะรายการที่ประกาศผลแล้ว</label>
         <span class="hint" id="pbCount"></span>
@@ -11133,8 +11136,14 @@ function renderPubBrowse(){
   pbFillCats();
   const box=$('#pbList');
   if(box && !box.innerHTML) box.innerHTML='<div class="hint" style="padding:18px">กำลังโหลดผลการแข่งขัน…</div>';
-  api('publicResults',{group:entryRound(), fresh:'1'}).then(r=>{ window.__PUB=r; drawPubList(); })
-    .catch(()=>drawPubList());
+  /* ดึงจำนวนผู้สมัครรายกิจกรรมมาด้วย เพื่อกรองเฉพาะรายการที่มีการแข่งขันจริงของกลุ่ม */
+  const oe=$('#pbOnlyEnt');
+  if(oe && !oe.dataset.set){ oe.dataset.set='1'; oe.checked=(SCOPE!=='ALL'); }
+  Promise.all([
+    api('publicResults',{group:entryRound(), fresh:'1'}),
+    api('entryStats',{group:entryRound()}).catch(()=>({byAct:{}}))
+  ]).then(([r,ent])=>{ window.__PUB=r; window.__PBENT=(ent&&ent.byAct)||{}; drawPubList(); })
+   .catch(()=>drawPubList());
 }
 function pbFillCats(){
   const cs=$('#pbCat'); if(!cs) return;
@@ -11151,18 +11160,22 @@ function drawPubList(){
   const q=String((($('#pbQ')||{}).value)||'').trim();
   const pickCat=String((($('#pbCat')||{}).value)||'');
   const onlyPub=$('#pbOnlyPub')&&$('#pbOnlyPub').checked;
+  const onlyEnt=$('#pbOnlyEnt')&&$('#pbOnlyEnt').checked;
+  const EN=window.__PBENT||{};
   const pub=publishedActs();
   const acts=(actsOf()||[]).filter(a=>String(a.status||'เปิด')!=='ปิด');
   const cats={};
   acts.forEach(a=>{ const c=a.category||'อื่น ๆ';
     if(pickCat && c!==pickCat) return;
+    if(onlyEnt && !(Number(EN[String(a.act_id)]||0)>0) && !pub[String(a.act_id)]) return;
     if(onlyPub && !pub[String(a.act_id)]) return;
     if(q && String(a.act_name||'').indexOf(q)<0 && String(c).indexOf(q)<0) return;
     (cats[c]=cats[c]||[]).push(a); });
   const names=Object.keys(cats).sort((a,b)=>a.localeCompare(b,'th'));
   const nAct=names.reduce((n,c)=>n+cats[c].length,0);
   const nPub=names.reduce((n,c)=>n+cats[c].filter(a=>pub[String(a.act_id)]).length,0);
-  const cnt=$('#pbCount'); if(cnt) cnt.textContent = nAct? (nAct+' รายการ · ประกาศผลแล้ว '+nPub) : '';
+  const cnt=$('#pbCount');
+  if(cnt) cnt.textContent = nAct? (nAct+(onlyEnt?' รายการที่มีผู้สมัคร':' รายการ')+' · ประกาศผลแล้ว '+nPub) : '';
   if(!names.length){ box.innerHTML='<div class="note i"><span>🔎</span><div>ไม่พบรายการที่ค้นหา</div></div>'; return; }
   const cur=String((($('#pbAct')||{}).value)||'');
   box.innerHTML = names.map((c,i)=>{
@@ -11179,7 +11192,8 @@ function drawPubList(){
             <span class="code">${qq(a.act_code||'–')}</span>
             <span style="min-width:0;flex:1;cursor:pointer" onclick="pbPick('${a.act_id}')">
               <span class="nm" style="display:block">${qq(a.act_name||'')}</span>
-              <span class="lv" style="display:block">ระดับชั้น ${qq(a.level||'-')}${n? ' · '+n+' ทีม':''}</span></span>
+              <span class="lv" style="display:block">ระดับชั้น ${qq(a.level||'-')}${
+                n? ' · ประกาศผล '+n+' ทีม' : (Number(EN[String(a.act_id)]||0)>0? ' · สมัคร '+EN[String(a.act_id)]+' ทีม' : ' · ยังไม่มีผู้สมัคร')}</span></span>
             ${n? '<span class="pub">● ประกาศผล</span>' : '<span class="wait">รอประกาศ</span>'}
             <button class="btn g sm" onclick="pbPick('${a.act_id}')">ตรวจทาน</button>
             ${n? `<button class="btn d sm" onclick="pbUndo('${a.act_id}')">🔓 ยกเลิกประกาศ</button>` : ''}
