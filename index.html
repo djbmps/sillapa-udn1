@@ -2536,11 +2536,15 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
                     <td><input id="t_szn" type="number" min="10" max="72" oninput="certPreview()"></td>
                     <td><input id="t_yn" type="number" min="5" max="90" oninput="certPreview()"></td></tr>
                   <tr><td>หน่วยงาน / โรงเรียน</td>
-                    <td><input id="t_org" oninput="certPreview()"></td>
+                    <td><input id="t_org" readonly tabindex="-1" title="ระบบเติมให้อัตโนมัติ แก้ไขไม่ได้"
+                          style="background:var(--line-2);color:var(--ink-3);cursor:not-allowed">
+                        <div class="hint" id="t_orgEx" style="margin-top:3px"></div></td>
                     <td><input id="t_szo" type="number" min="8" max="48" oninput="certPreview()"></td>
                     <td><input id="t_yo" type="number" min="5" max="90" oninput="certPreview()"></td></tr>
                   <tr><td>บรรทัดรายละเอียด <span class="hint">(ตัวหนา)</span></td>
-                    <td><input id="t_detail" oninput="certPreview()"></td>
+                    <td><input id="t_detail" readonly tabindex="-1" title="ระบบเติมให้อัตโนมัติ แก้ไขไม่ได้"
+                          style="background:var(--line-2);color:var(--ink-3);cursor:not-allowed">
+                        <div class="hint" id="t_detailEx" style="margin-top:3px"></div></td>
                     <td><input id="t_szd" type="number" min="8" max="48" oninput="certPreview()"></td>
                     <td><input id="t_yd" type="number" min="5" max="90" oninput="certPreview()"></td></tr>
                   <tr><td>บรรทัดวันที่</td>
@@ -8418,7 +8422,19 @@ function loadTpl(){
       'เพื่อให้เกียรติบัตรที่ออกจริงมีรายการแข่งขันและผลการแข่งขันครบถ้วน</div></div>'
     : '';
   $('#t_bg').value=t.bg_url||''; $('#t_intro').value=t.line_intro||'';
-  $('#t_detail').value=t.line_detail||''; $('#t_org').value=t.line_org||'';
+  /* บรรทัด “หน่วยงาน/โรงเรียน” และ “รายละเอียดรางวัล” ระบบเติมให้อัตโนมัติเหมือนชื่อผู้รับ
+     ล็อกไว้กันลบหรือแก้ผิด ปรับได้เฉพาะขนาดและตำแหน่ง */
+  {const d=SEED_TPL.find(x=>x.recipient_type===CURTPL)||{};
+   $('#t_detail').value=d.line_detail||t.line_detail||'';
+   $('#t_org').value=d.line_org||t.line_org||'';
+   const cfg2=Object.assign({},CERTCFG||{},{event_date:($('#ca_date')||{}).value});
+   const sp=SAMPLE[CURTPL]||{};
+   const ex1=$('#t_orgEx'), ex2=$('#t_detailEx');
+   try{
+     if(ex1) ex1.innerHTML='ตัวอย่างที่พิมพ์จริง: <b>'+fillCert($('#t_org').value,sp,cfg2)+'</b>';
+     if(ex2) ex2.innerHTML='ตัวอย่างที่พิมพ์จริง: <b>'+fillCert($('#t_detail').value,sp,cfg2)+'</b>';
+   }catch(e){}
+  }
   certLoadFonts(); certFillFontSel();
   {const st=certStyleOf(t);
    $('#t_font').value=st.font; $('#t_color').value=st.color;
