@@ -1162,6 +1162,8 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
         <p>ปีการศึกษา 2569</p>
       </div>
       <div class="grid g4" style="margin-top:16px" id="homeStats"></div>
+      <!-- ตัวนับสถิติการเข้าชม — เว็บระดับเขต -->
+      <div id="homeHits" style="display:none;margin-top:12px"></div>
       <div id="homeNewsWrap" style="margin-top:20px;display:none">
         <div style="display:flex;align-items:center;gap:10px;margin:0 0 12px">
           <h3 style="font-size:18.3px">ข่าวประชาสัมพันธ์</h3><span class="sp" style="flex:1"></span>
@@ -1206,8 +1208,6 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
     <!-- ---------- ตารางเหรียญ (สาธารณะ) ---------- -->
     <section class="page" id="p-medals">
       <div class="hd"><div><h2>ตารางเหรียญ</h2><p id="medSub"></p></div></div>
-      <!-- สรุปเหรียญรวมทั้งกลุ่ม/เขต -->
-      <div class="grid g4" id="medStats" style="margin-bottom:14px"></div>
       <div class="card"><div class="ch"><h3>สรุปเหรียญรางวัลรายโรงเรียน</h3><span class="sp"></span>
         <button class="btn g sm" id="medSortBtn" onclick="toggleMedalSort()">เรียงลำดับ</button>
         <button class="btn g sm" onclick="medExport()">⬇ ดาวน์โหลด Excel</button>
@@ -9030,8 +9030,28 @@ function renderPage(p){
     rules:renderRules, rulesmgr:renderRulesMgr}[p]||(()=>{}))();
 }
 
+/** ตัวนับสถิติการเข้าชมหน้าเว็บ — นับครั้งเดียวต่อการเปิดเว็บหนึ่งรอบ (ต่อแท็บ)
+ *  เก็บยอดที่เซิร์ฟเวอร์ แยกตามเว็บ (เขต / แต่ละกลุ่ม) */
+function drawHits(){
+  const box=$('#homeHits'); if(!box) return;
+  if(SCOPE!=='ALL'){ box.style.display='none'; return; }   /* แสดงเฉพาะเว็บระดับเขต */
+  const k='hit_'+SCOPE;
+  let first=false;
+  try{ if(!sessionStorage.getItem(k)){ sessionStorage.setItem(k,'1'); first=true; } }catch(e){ first=true; }
+  api('hitCounter',{scope:SCOPE, count:(first?'1':'')}).then(h=>{
+    const n=v=>Number(v||0).toLocaleString('th-TH');
+    box.style.display='';
+    box.innerHTML=`<div class="card"><div class="cb" style="padding:12px 16px;display:flex;gap:18px;flex-wrap:wrap;align-items:center">
+        <b style="font-size:15.3px">👁️ สถิติการเข้าชมเว็บไซต์</b>
+        <span><b style="font-size:20.3px">${n(h.total)}</b> <span class="hint">ครั้ง (ทั้งหมด)</span></span>
+        <span><b style="font-size:17.3px">${n(h.month)}</b> <span class="hint">ครั้ง (เดือนนี้)</span></span>
+        <span><b style="font-size:17.3px">${n(h.today)}</b> <span class="hint">ครั้ง (วันนี้)</span></span>
+        <span class="sp" style="flex:1"></span>
+        <span class="hint">เริ่มนับ ${qq(thDateLong(h.since)||h.since||'')}</span></div></div>`;
+  }).catch(()=>{ box.style.display='none'; });
+}
 function renderHome(){
-  drawCountdown(); drawQuick();
+  drawCountdown(); drawQuick(); drawHits();
   const S=schoolsOf(SCOPE), A=actsOf();
   const nStu=S.reduce((a,b)=>a+Number(b.n_total||0),0).toLocaleString();
   const nExp=S.filter(x=>x.is_expansion==='Y').length;
@@ -12988,20 +13008,8 @@ function drawMedals(){
   /* ---- สรุปเหรียญรวม ---- */
   const sum=k=>rows.reduce((a,m)=>a+Number(m[k]||0),0);
   const g=sum('g'), si=sum('s'), bz=sum('b'), w1=sum('w1');
-  const res=(r.results||[]);
-  const nAct=new Set(res.map(x=>String(x.act_id))).size;
-  const join=(res.length? res.filter(x=>String(x.medal||'')==='เข้าร่วม').length : 0);
-  const ms=$('#medStats');
-  /* การ์ดสรุปเหรียญแสดงเฉพาะระดับเขต — ระดับกลุ่มดูจากตารางได้อยู่แล้ว */
-  if(ms) ms.style.display = (SCOPE==='ALL')? '' : 'none';
-  if(ms && SCOPE==='ALL') ms.innerHTML=[
-    ['เหรียญทอง', g, 'จากทั้งหมด '+(g+si+bz)+' เหรียญ', "statJump('medTbl')", 'ดูตารางรายโรงเรียน'],
-    ['เหรียญเงิน', si, '', "statJump('medTbl')", 'ดูตารางรายโรงเรียน'],
-    ['เหรียญทองแดง', bz, (join? 'เข้าร่วม '+join+' รางวัล':''), "statJump('medTbl')", 'ดูตารางรายโรงเรียน'],
-    ['รางวัลชนะเลิศ', w1, 'จาก '+nAct+' รายการที่ประกาศผล', "go('results')", 'ดูผลการแข่งขันรายรายการ']
-  ].map(statCard).join('');
 
-  /* ---- ระดับเขต : จัดอันดับรายกลุ่มโรงเรียน ---- */
+  /* ---- ระดับเขต : จัดอันดับรายกลุ่มโรงเรียนเพิ่มอีกตาราง ---- */
   const gc=$('#medGrpCard');
   if(gc){
     const show=(SCOPE==='ALL');
