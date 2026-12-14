@@ -1188,11 +1188,12 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
       <!-- คลังภาพกิจกรรมถูกตัดออกจากหน้าแรก — ภาพข่าวแสดงอยู่ในรายการข่าวอยู่แล้ว
            (ฟังก์ชัน drawGallery ยังอยู่ ถ้าต้องการกลับมาใช้ ให้ใส่กล่อง homeGalWrap กลับที่ตรงนี้) -->
       <div class="grid g2" style="margin-top:22px" id="homeGrid2">
-        <div class="card" id="homeGroupCard"><div class="ch"><h3>กลุ่มโรงเรียนในเขต</h3><span class="sp"></span><button class="btn g sm" id="homeGroupsMore">ดูทั้งหมด</button></div>
-          <div class="cb" style="padding:0;max-height:340px;overflow:auto"><table id="homeGroups"></table></div></div>
-        <div class="card"><div class="ch"><h3>ตารางเหรียญ</h3><span class="sp"></span>
-          <button class="btn g sm" id="rankMethodTag" onclick="toggleMedalSort()">เรียงลำดับ</button></div>
-          <div class="cb" style="padding:0;max-height:340px;overflow:auto"><table id="homeMedals"></table></div></div>
+        <!-- ตารางรายชื่อกลุ่มโรงเรียน/โรงเรียนสมาชิก ถูกตัดออกจากหน้าแรก
+             เว็บเขต → ปุ่ม “เข้าเว็บกลุ่มโรงเรียน” บนแถบบน · เว็บกลุ่ม → กดการ์ด “โรงเรียนสมาชิก” แล้วเปิดเป็นหน้าต่างย่อย -->
+        <div class="card" id="homeMedalCard"><div class="ch"><h3>ตารางเหรียญ</h3><span class="sp"></span>
+          <button class="btn g sm" id="rankMethodTag" onclick="toggleMedalSort()">เรียงลำดับ</button>
+          <button class="btn g sm" onclick="go('medals')">ดูทั้งหมด →</button></div>
+          <div class="cb" style="padding:0;max-height:620px;overflow:auto"><table id="homeMedals"></table></div></div>
       </div>
     </section>
 
@@ -9069,38 +9070,19 @@ function renderHome(){
     ? [['โรงเรียนในเขต',S.length,'4 อำเภอ · 20 กลุ่ม',"go('gsites')",'ดูกลุ่มโรงเรียนทั้ง 20 กลุ่ม'],
        ['นักเรียนทั้งหมด',nStu,'ข้อมูล DMC '+DMC_ASOF,"goEntrants('school')",'ดูรายชื่อแยกตามโรงเรียน'],
        ['รายการแข่งขัน',A.length,actSub,"go('acts')",'ดูรายการแข่งขันทั้งหมด']]
-    : [['โรงเรียนสมาชิก',S.length,groupName(SCOPE),"statJump('homeGroups')",'ดูรายชื่อโรงเรียนในกลุ่ม'],
-       ['นักเรียนในกลุ่ม',nStu,'ข้อมูล DMC '+DMC_ASOF,"statJump('homeGroups')",'ดูรายชื่อโรงเรียนในกลุ่ม'],
+    : [['โรงเรียนสมาชิก',S.length,groupName(SCOPE),"homeSchoolsModal()",'กดเพื่อดูรายชื่อโรงเรียนในกลุ่ม'],
+       ['นักเรียนในกลุ่ม',nStu,'ข้อมูล DMC '+DMC_ASOF,"homeSchoolsModal()",'กดเพื่อดูรายชื่อโรงเรียนในกลุ่ม'],
        ['รายการแข่งขัน',A.length,actSub,"go('acts')",'ดูรายการแข่งขันทั้งหมด']];
   const hs=$('#homeStats');
   hs.className='grid g'+Math.min(4,Math.max(2,stats.length));   /* เหลือ 3 การ์ด ให้จัดคอลัมน์ใหม่ไม่ให้มีช่องว่าง */
   hs.innerHTML=stats.map(statCard).join('');
-  /* เว็บระดับเขตไม่ต้องมีตารางกลุ่มโรงเรียนในหน้าแรก — ใช้ปุ่ม “เข้าเว็บกลุ่มโรงเรียน” บนแถบบนแทน
-     ส่วนเว็บของกลุ่มยังแสดง “โรงเรียนสมาชิก” ไว้เหมือนเดิม */
-  const gcard=$('#homeGroupCard'), grid2=$('#homeGrid2'), hideG = (SCOPE==='ALL');
-  if(gcard) gcard.style.display = hideG? 'none' : '';
-  if(grid2) grid2.style.gridTemplateColumns = hideG? '1fr' : '';
-  const hg=$('#homeGroups').closest('.card').querySelector('h3');
-  const hm=$('#homeGroupsMore');
-  if(hm) hm.onclick=()=>go(SCOPE==='ALL'?'groups':'schools');
-  if(SCOPE==='ALL'){
-    hg.textContent='กลุ่มโรงเรียนในเขต';
-    tbl($('#homeGroups'),['กลุ่ม','อำเภอ','โรงเรียน','นักเรียน',''],
-      DB.groups.map(g=>`<tr><td><b>${g.group_name}</b></td><td>${g.amphoe}</td><td class="num">${g.schools}</td>
-        <td class="num">${Number(g.students).toLocaleString()}</td>
-        <td><button class="btn g sm" title="สลับทั้งระบบไปเป็นเว็บของกลุ่มนี้" onclick="switchSite('${g.group_code}')">เข้าเว็บกลุ่ม →</button></td></tr>`).join(''));
-  } else {
-    hg.textContent='โรงเรียนสมาชิก — '+groupName(SCOPE);
-    tbl($('#homeGroups'),['โรงเรียน','ตำบล','นักเรียน','ระดับที่เปิดสอน'],
-      S.map(x=>`<tr><td><b>${cleanName(x.school_name)}</b></td><td>${x.tambon}</td>
-        <td class="num">${Number(x.n_total).toLocaleString()}</td>
-        <td>${x.offer}${x.is_expansion==='Y'?' <span class="pill i">ขยายโอกาส</span>':''}</td></tr>`).join(''));
-  }
+  /* รายชื่อโรงเรียนไม่ต้องกางค้างไว้ในหน้าแรก — กดการ์ดด้านบนแล้วเปิดเป็นหน้าต่างย่อยแทน
+     ตารางเหรียญจึงได้ความกว้างเต็มหน้า */
+  const grid2=$('#homeGrid2');
+  if(grid2) grid2.style.gridTemplateColumns='1fr';
   api('publicResults',{group:entryRound()}).then(r=>{
     window.__PUB=r;
-    const b=$('#rankMethodTag'); if(b) b.textContent=medalSortLabel();
-    tbl($('#homeMedals'),['อันดับ','โรงเรียน','ชนะเลิศ','รองชนะเลิศอันดับ 1','รองชนะเลิศอันดับ 2','ทอง','เงิน','ทองแดง'],
-      medalTally(r).slice(0,8).map((m,i)=>medalRow(m,i)).join(''));
+    drawHomeMedals();
   }).catch(()=>{});
   api('listNews',{scope:SCOPE==='ALL'?'':SCOPE}).then(rows=>{
     window.__NEWS=rows;
@@ -9567,6 +9549,30 @@ function statCard(s, i){
      onclick="${a}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${a}}">
     <div class="l">${l}</div><div class="v">${v}</div>
     <div class="s">${sub||''} <span style="opacity:.75">›</span></div></div>`;
+}
+/** ตารางเหรียญบนหน้าแรก — เต็มความกว้าง แสดง 10 อันดับแรก (ดูครบที่เมนู “ตารางเหรียญ”) */
+function drawHomeMedals(){
+  const t=$('#homeMedals'); if(!t || !window.__PUB) return;
+  const b=$('#rankMethodTag'); if(b) b.textContent=medalSortLabel();
+  tbl(t,['อันดับ','โรงเรียน','ชนะเลิศ','รองชนะเลิศอันดับ 1','รองชนะเลิศอันดับ 2','ทอง','เงิน','ทองแดง'],
+    medalTally(window.__PUB).slice(0,10).map((m,i)=>medalRow(m,i)).join(''));
+}
+/** รายชื่อโรงเรียนสมาชิกของกลุ่ม — เปิดเป็นหน้าต่างย่อยเมื่อกดการ์ดในหน้าแรก */
+function homeSchoolsModal(){
+  const S=schoolsOf(SCOPE)||[];
+  const tot=S.reduce((a,b)=>a+Number(b.n_total||0),0);
+  const html=`<div style="max-height:64vh;overflow:auto"><table><thead><tr>
+      <th style="width:44px">ที่</th><th>โรงเรียน</th><th>ตำบล</th><th>นักเรียน</th><th>ระดับที่เปิดสอน</th>
+    </tr></thead><tbody>
+    ${S.map((x,i)=>`<tr><td class="num">${i+1}</td>
+      <td><b>${qq(cleanName(x.school_name))}</b></td><td>${qq(x.tambon||'')}</td>
+      <td class="num">${Number(x.n_total||0).toLocaleString('th-TH')}</td>
+      <td>${qq(x.offer||'')}${x.is_expansion==='Y'?' <span class="pill i">ขยายโอกาส</span>':''}</td></tr>`).join('')}
+    </tbody><tfoot><tr><th></th><th>รวม ${S.length} โรงเรียน</th><th></th>
+      <th class="num">${tot.toLocaleString('th-TH')}</th><th></th></tr></tfoot></table></div>`;
+  openModal('โรงเรียนสมาชิก — '+groupName(SCOPE), html);
+  $('#mOk').style.display='none';
+  const bx=document.querySelector('#modal .box'); if(bx) bx.classList.add('wide');
 }
 /** เลื่อนไปยังตารางในหน้าเดียวกัน แล้วเน้นให้เห็นสักครู่ */
 function statJump(id){
@@ -11091,10 +11097,7 @@ async function refreshPublicViews(){
   try{ drawResults(); }catch(e){}
   try{ drawMedals(); }catch(e){}
   try{
-    const b=$('#rankMethodTag'); if(b) b.textContent=medalSortLabel();
-    const t=$('#homeMedals');
-    if(t) tbl(t,['อันดับ','โรงเรียน','ชนะเลิศ','รองชนะเลิศอันดับ 1','รองชนะเลิศอันดับ 2','ทอง','เงิน','ทองแดง'],
-      medalTally(window.__PUB).slice(0,8).map((m,i)=>medalRow(m,i)).join(''));
+    drawHomeMedals();
   }catch(e){}
 }
 /** ประกาศผลจากหน้าให้คะแนนในคลิกเดียว — ยืนยัน+ล็อกคะแนน แล้วประกาศขึ้นเว็บสาธารณะ */
@@ -12644,9 +12647,7 @@ function toggleMedalSort(){
   MEDAL_SORT = (MEDAL_SORT==='win') ? 'gold' : 'win';
   try{ LS.setItem('sillapa.medalsort', MEDAL_SORT); }catch(e){}
   if(window.__PUB){
-    const b=$('#rankMethodTag'); if(b) b.textContent=medalSortLabel();
-    const t=$('#homeMedals'); if(t) tbl(t,['อันดับ','โรงเรียน','ชนะเลิศ','รองชนะเลิศอันดับ 1','รองชนะเลิศอันดับ 2','ทอง','เงิน','ทองแดง'],
-      medalTally(window.__PUB).slice(0,8).map((m,i)=>medalRow(m,i)).join(''));
+    drawHomeMedals();
   }
   if(PAGE==='medals') drawMedals();
 }
