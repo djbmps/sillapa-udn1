@@ -1336,8 +1336,7 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
     <!-- ---------- ผู้สมัคร ---------- -->
     <section class="page" id="p-entries">
       <div class="hd"><div><h2>ลงทะเบียนแข่งขัน</h2><p id="entSub"></p></div><span class="sp"></span>
-        <button class="btn g sm" onclick="openEntryImport()">📥 นำเข้ารายชื่อจาก Excel</button>
-        <button class="btn g sm" onclick="printEntryList()">📄 ดาวน์โหลดใบสรุปรายการ</button></div>
+        <button class="btn g sm" onclick="openEntryImport()">📥 นำเข้ารายชื่อจาก Excel</button></div>
 
       <!-- แจ้งช่วงเวลารับสมัครที่กลุ่มกำหนดไว้ -->
       <div id="entRegWin"></div>
@@ -1380,6 +1379,18 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
             <button class="btn sm" id="evAct"  onclick="entSetView('act')">กิจกรรม</button>
             <button class="btn g sm" id="evSch" onclick="entSetView('school')">โรงเรียน</button>
             <button class="btn g sm" id="evCat" onclick="entSetView('cat')">กลุ่มสาระ</button>
+          </div>
+          <!-- พิมพ์ใบรายชื่อ — เลือกได้ว่าจะพิมพ์ทั้งหมด เฉพาะกลุ่มสาระ หรือเฉพาะกิจกรรมใดกิจกรรมหนึ่ง -->
+          <div class="row" id="entPrintBar" style="margin-bottom:10px">
+            <span class="hint">พิมพ์ใบรายชื่อ</span>
+            <select id="epScope" onchange="epScopeChange()"
+                    style="padding:8px 11px;border:1px solid var(--line);border-radius:10px;background:#fff">
+              <option value="all">ทั้งหมด</option>
+              <option value="cat">เฉพาะกลุ่มสาระ</option>
+              <option value="act">เฉพาะกิจกรรม</option>
+            </select>
+            <select id="epPick" style="display:none;flex:1;min-width:240px;padding:8px 11px;border:1px solid var(--line);border-radius:10px;background:#fff"></select>
+            <button class="btn g sm" onclick="printEntryList()">📄 ดาวน์โหลดใบสรุปรายการ</button>
           </div>
           <div id="entSummary" style="margin-bottom:10px"></div>
           <div class="hint" id="entMineHow" style="margin-bottom:10px"></div>
@@ -10473,19 +10484,51 @@ function drawMyEntries(force){
     }).join('') || `<tr><td colspan="${head.length}" style="padding:24px;text-align:center;color:var(--ink-3)">${empty}</td></tr>`);
   }).catch(e=>{ if(cnt) cnt.textContent=''; box.innerHTML='<tbody><tr><td style="padding:18px;color:var(--bad)">โหลดไม่สำเร็จ — '+qq(e.message||e)+'</td></tr></tbody>'; });
 }
+/** แถบพิมพ์ใบรายชื่อในการ์ด “ผลการสมัคร” — เปลี่ยนตัวเลือกแล้วเติมรายชื่อกลุ่มสาระ/กิจกรรมให้ */
+function epScopeChange(){
+  const m=(($('#epScope')||{}).value)||'all', sel=$('#epPick'); if(!sel) return;
+  if(m==='all'){ sel.style.display='none'; sel.innerHTML=''; return; }
+  const A=actsOf();
+  if(m==='cat'){
+    const cats=[...new Set(A.map(a=>String(a.category||'')).filter(Boolean))]
+      .sort((a,b)=>a.localeCompare(b,'th'));
+    sel.innerHTML=cats.map(c=>`<option value="${qq(c)}">${qq(c)}</option>`).join('')
+      || '<option value="">— ไม่มีกลุ่มสาระ —</option>';
+  }else{
+    const as=A.slice().sort((x,y)=>String(x.category||'').localeCompare(String(y.category||''),'th')
+      || String(x.act_code||x.act_id).localeCompare(String(y.act_code||y.act_id)));
+    sel.innerHTML=as.map(a=>`<option value="${qq(a.act_id)}">${qq(a.act_name)}${a.level? ' '+qq(a.level):''} · ${qq(a.category||'')}</option>`).join('')
+      || '<option value="">— ไม่มีรายการแข่งขัน —</option>';
+  }
+  sel.style.display='';
+}
 /* ---------- พิมพ์บัญชีรายชื่อผู้สมัคร (ปุ่ม 🖨️ พิมพ์ใบรายชื่อ) ----------
    แยกตามกิจกรรม · บัญชีโรงเรียนได้เฉพาะของโรงเรียนตนเอง
    ผู้ดูแลกลุ่ม/เขตได้ทั้งกลุ่ม พร้อมคอลัมน์โรงเรียน */
 function printEntryList(){
   const box=$('#entPrintArea'); if(!box) return;
   const isSchool=!!(ME&&ME.role==='school');
+  /* ขอบเขตที่เลือกไว้ในแถบ “พิมพ์ใบรายชื่อ” — ทั้งหมด / เฉพาะกลุ่มสาระ / เฉพาะกิจกรรม */
+  const pMode=(($('#epScope')||{}).value)||'all';
+  const pPick=(($('#epPick')||{}).value)||'';
   box.innerHTML='<div class="note i" style="margin:12px 0">กำลังจัดหน้าบัญชีรายชื่อ…</div>';
-  myEntries(false).then(list=>{
-    if(!list.length){ box.innerHTML=''; return alert(isSchool
-      ? 'โรงเรียนของท่านยังไม่ได้สมัครรายการใด จึงยังพิมพ์บัญชีรายชื่อไม่ได้ค่ะ'
-      : 'ยังไม่มีโรงเรียนใดสมัครเข้าแข่งขัน จึงยังพิมพ์บัญชีรายชื่อไม่ได้ค่ะ'); }
+  myEntries(false).then(all=>{
     const S=schoolsOf('ALL'), A={};
     (DB.activities||[]).forEach(a=>A[a.act_id]=a);
+    let list=all, pNote='';
+    if(pMode==='cat' && pPick){
+      list=all.filter(e=>String((A[e.act_id]||{}).category||'')===pPick);
+      pNote='เฉพาะกลุ่มสาระ '+pPick;
+    }else if(pMode==='act' && pPick){
+      list=all.filter(e=>String(e.act_id)===String(pPick));
+      const a=A[pPick]||{};
+      pNote='เฉพาะรายการ '+(a.act_name||pPick)+(a.level? ' '+a.level : '');
+    }
+    if(!list.length){ box.innerHTML=''; return alert(pNote
+      ? 'ยังไม่มีผู้สมัครใน'+pNote+' จึงยังพิมพ์บัญชีรายชื่อไม่ได้ค่ะ'
+      : (isSchool
+        ? 'โรงเรียนของท่านยังไม่ได้สมัครรายการใด จึงยังพิมพ์บัญชีรายชื่อไม่ได้ค่ะ'
+        : 'ยังไม่มีโรงเรียนใดสมัครเข้าแข่งขัน จึงยังพิมพ์บัญชีรายชื่อไม่ได้ค่ะ')); }
     const nameOf=sm=>{const x=S.find(v=>String(v.smis)===String(sm)); return x? cleanName(x.school_name):String(sm||'');};
     const stuName=s=>qq([s.prefix,s.first_name,s.last_name].filter(Boolean).join(' ').replace(/\s+/g,' ').trim());
     const coName=c=>qq([c.prefix,c.name].filter(Boolean).join('').trim());
@@ -10507,7 +10550,7 @@ function printEntryList(){
         <div class="dochd"><img class="dlogo" src="logo-mark74.webp" alt="" onerror="this.remove()">
           <div class="dt"><b>${eventName()}</b><br>${qq(who)}<br>${prtDateLine()}</div>
           <div class="dtag">บัญชีรายชื่อ</div></div>
-        <div class="dline"><b>บัญชีรายชื่อผู้สมัครเข้าแข่งขัน</b> แยกตามกิจกรรม</div>
+        <div class="dline"><b>บัญชีรายชื่อผู้สมัครเข้าแข่งขัน</b> แยกตามกิจกรรม${pNote? ' · '+qq(pNote) : ''}</div>
         <div class="dsub">
           <span>${isSchool? '' : 'จำนวน '+nSch+' โรงเรียน · '}รวม ${list.length} ทีม · ${ord.length} กิจกรรม</span>
           <span>พิมพ์เมื่อ ${thDateLong(todayBE())}</span></div>`;
