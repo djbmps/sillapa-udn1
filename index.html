@@ -476,7 +476,7 @@ body[data-view="admin"] .utilbar{display:none}
 .cert.noimg::before{content:'';position:absolute;inset:9mm;border:3px double #C79A45;border-radius:3mm}
 .cert .ln{position:absolute;left:0;right:0;text-align:center;padding:0 20mm;line-height:1.35}
 .cert .nm{font-size:31.3px;font-weight:700}
-.cert .dt{font-size:18.3px}
+.cert .dt{font-size:18.3px;font-weight:700}
 .cert .sm{font-size:16.3px;opacity:.88}
 .cert .seal{position:absolute;left:0;right:0;bottom:13mm;text-align:center;font-size:15.3px}
 .cert .seal .l{border-bottom:1px dotted #6B5A3C;width:70mm;margin:0 auto 4px;height:14mm}
@@ -2539,7 +2539,7 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
                     <td><input id="t_org" oninput="certPreview()"></td>
                     <td><input id="t_szo" type="number" min="8" max="48" oninput="certPreview()"></td>
                     <td><input id="t_yo" type="number" min="5" max="90" oninput="certPreview()"></td></tr>
-                  <tr><td>บรรทัดรายละเอียด</td>
+                  <tr><td>บรรทัดรายละเอียด <span class="hint">(ตัวหนา)</span></td>
                     <td><input id="t_detail" oninput="certPreview()"></td>
                     <td><input id="t_szd" type="number" min="8" max="48" oninput="certPreview()"></td>
                     <td><input id="t_yd" type="number" min="5" max="90" oninput="certPreview()"></td></tr>
@@ -7444,7 +7444,7 @@ const CERT_FONTS=[
   ['Bai Jamjuree','ใบจามจุรี (ไม่มีหัว · เรียบ)']
 ];
 const CERT_FONT_DEF='Sarabun';
-const CERT_SZ_DEF={intro:12, name:24, detail:14, org:12, date:12, sign:12, color:'#1A1207'};
+const CERT_SZ_DEF={intro:12, name:24, detail:16, org:12, date:12, sign:12, color:'#1A1207'};
 /* ลำดับบรรทัดตามแบบเกียรติบัตรราชการ — ข้อความนำ → ชื่อ-สกุล → หน่วยงาน/โรงเรียน → รายละเอียดรางวัล → วันที่ */
 const CERT_Y_DEF={intro:30, name:41, org:51, detail:59, date:72};
 let CERT_FONTS_ON=false;
