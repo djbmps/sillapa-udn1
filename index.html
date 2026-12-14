@@ -1215,6 +1215,12 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
         <div class="cb" style="padding:0;overflow:auto"><table id="medTbl"></table></div>
         <div class="cb" style="padding:10px 16px;border-top:1px solid var(--line)">
           <span class="hint" id="medSortNote"></span></div></div>
+
+      <!-- ระดับเขต — จัดอันดับรายกลุ่มโรงเรียนด้วย -->
+      <div class="card" id="medGrpCard" style="margin-top:14px;display:none">
+        <div class="ch"><h3>สรุปเหรียญรางวัลรายกลุ่มโรงเรียน</h3><span class="sp"></span>
+          <span class="hint" id="medGrpCount"></span></div>
+        <div class="cb" style="padding:0;overflow:auto"><table id="medGrpTbl"></table></div></div>
     </section>
 
     <!-- ---------- ตารางแข่งขัน (สาธารณะ) ---------- -->
@@ -12616,6 +12622,24 @@ function medalTally(r){
     : (a,b)=> b.g-a.g || b.s-a.s || b.b-a.b || b.w1-a.w1 || b.w2-a.w2 || b.w3-a.w3);
   return rows;
 }
+/** นับเหรียญรายกลุ่มโรงเรียน — ใช้ที่เว็บระดับเขต จากป้ายกลุ่มต้นทางของทีมตัวแทน */
+function medalTallyGroup(r){
+  const t={};
+  const pick=code=>{ const k=String(code||'อื่น ๆ');
+    return t[k]||(t[k]={code:k, name:(groupName(k)||k), g:0,s:0,b:0,w1:0,w2:0,w3:0}); };
+  (r.results||[]).forEach(x=>{
+    const k=pick(x.from_group);
+    const m=String(x.medal||'');
+    if(m==='ทอง') k.g++; else if(m==='เงิน') k.s++; else if(m==='ทองแดง') k.b++;
+    const rk=Number(x.rank);
+    if(rk===1) k.w1++; else if(rk===2) k.w2++; else if(rk===3) k.w3++;
+  });
+  const rows=Object.keys(t).map(k=>t[k]);
+  rows.sort(MEDAL_SORT==='win'
+    ? (a,b)=> b.w1-a.w1 || b.w2-a.w2 || b.w3-a.w3 || b.g-a.g || b.s-a.s || b.b-a.b
+    : (a,b)=> b.g-a.g || b.s-a.s || b.b-a.b || b.w1-a.w1 || b.w2-a.w2 || b.w3-a.w3);
+  return rows;
+}
 function medalRow(m,i){
   return `<tr><td><span class="medal ${i<3?'m'+(i+1):''}"
       style="${i>2?'background:#EFE7E0;color:#6B5F55':''}">${i+1}</span></td>
@@ -12957,6 +12981,27 @@ function drawMedals(){
     ['รางวัลชนะเลิศ', w1, 'จาก '+nAct+' รายการที่ประกาศผล', "go('results')", 'ดูผลการแข่งขันรายรายการ']
   ].map(statCard).join('');
 
+  /* ---- ระดับเขต : จัดอันดับรายกลุ่มโรงเรียน ---- */
+  const gc=$('#medGrpCard');
+  if(gc){
+    const show=(SCOPE==='ALL');
+    gc.style.display = show? '' : 'none';
+    if(show){
+      const gr=medalTallyGroup(r);
+      const gcn=$('#medGrpCount'); if(gcn) gcn.textContent = gr.length? gr.length+' กลุ่มโรงเรียน' : '';
+      tbl($('#medGrpTbl'),
+        ['อันดับ','กลุ่มโรงเรียน','ชนะเลิศ','รองชนะเลิศอันดับ 1','รองชนะเลิศอันดับ 2','ทอง','เงิน','ทองแดง','รวมเหรียญ'],
+        gr.map((m,i)=>`<tr><td><span class="medal ${i<3?'m'+(i+1):''}"
+            style="${i>2?'background:#EFE7E0;color:#6B5F55':''}">${i+1}</span></td>
+          <td><b>${qq(m.name)}</b></td>
+          <td class="num"><b>${m.w1}</b></td><td class="num">${m.w2}</td><td class="num">${m.w3}</td>
+          <td class="num" style="color:var(--m-g);font-weight:700">${m.g}</td>
+          <td class="num" style="color:var(--m-s);font-weight:700">${m.s}</td>
+          <td class="num" style="color:var(--m-b);font-weight:700">${m.b}</td>
+          <td class="num"><b>${m.g+m.s+m.b}</b></td></tr>`).join(''));
+    }
+  }
+
   const head=['อันดับ','โรงเรียน','ชนะเลิศ','รองชนะเลิศอันดับ 1','รองชนะเลิศอันดับ 2','ทอง','เงิน','ทองแดง','รวมเหรียญ'];
   const foot = rows.length
     ? `<tr style="background:var(--line-2);font-weight:700">
@@ -13000,6 +13045,12 @@ async function medExport(){
 
     const wb=XL.utils.book_new();
     XL.utils.book_append_sheet(wb, XL.utils.aoa_to_sheet(head.concat([h1]).concat(b1)), 'ตารางเหรียญ');
+    if(SCOPE==='ALL'){
+      const gr=medalTallyGroup(r);
+      const h3=['อันดับ','กลุ่มโรงเรียน','ชนะเลิศ','รองชนะเลิศอันดับ 1','รองชนะเลิศอันดับ 2','ทอง','เงิน','ทองแดง','รวมเหรียญ'];
+      const b3=gr.map((m,i)=>[i+1, cleanTxt(m.name), m.w1, m.w2, m.w3, m.g, m.s, m.b, m.g+m.s+m.b]);
+      XL.utils.book_append_sheet(wb, XL.utils.aoa_to_sheet([h3].concat(b3)), 'รายกลุ่มโรงเรียน');
+    }
     XL.utils.book_append_sheet(wb, XL.utils.aoa_to_sheet([h2].concat(b2)), 'ผลรายรายการ');
     XL.writeFile(wb,'ตารางเหรียญ '+cleanTxt(who)+'.xlsx');
   }catch(e){ alert(e.message||e); }
