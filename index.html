@@ -1193,6 +1193,9 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
         <input id="resQ" placeholder="ค้นหารายการแข่งขัน / กลุ่มสาระ" oninput="drawResults()"
                style="flex:1;min-width:240px;padding:9px 12px;border:1px solid var(--line);border-radius:10px">
         <label style="display:flex;gap:8px;align-items:center;font-size:14.8px;font-weight:600;cursor:pointer">
+          <input type="checkbox" id="resOnlyEnt" onchange="drawResults()" style="width:18px;height:18px">
+          เฉพาะรายการที่มีผู้สมัคร</label>
+        <label style="display:flex;gap:8px;align-items:center;font-size:14.8px;font-weight:600;cursor:pointer">
           <input type="checkbox" id="resOnlyPub" onchange="drawResults()" style="width:18px;height:18px">
           เฉพาะรายการที่ประกาศผลแล้ว</label>
         <span class="hint" id="resCount"></span>
@@ -12625,9 +12628,15 @@ function medalRow(m,i){
 function renderResults(){
   $('#resSub').textContent = (SCOPE==='ALL'?'ระดับเขตพื้นที่':'รอบคัดเลือก · '+groupName(SCOPE));
   resFillCats();
+  /* ในเว็บของกลุ่ม ตั้งต้นแสดงเฉพาะรายการที่มีโรงเรียนสมัคร ไม่ต้องไล่ดูครบ 187 รายการ */
+  const oe=$('#resOnlyEnt');
+  if(oe && !oe.dataset.set){ oe.dataset.set='1'; oe.checked=(SCOPE!=='ALL'); }
   $('#resList').innerHTML='<div class="hint" style="padding:20px">กำลังโหลดผลการแข่งขัน…</div>';
-  api('publicResults',{group:entryRound()}).then(r=>{ window.__PUB=r; drawResults(); })
-    .catch(e=>{ $('#resList').innerHTML='<div class="note w"><span>⚠️</span><div>'+e.message+'</div></div>'; });
+  Promise.all([
+    api('publicResults',{group:entryRound()}),
+    api('entryStats',{group:entryRound()}).catch(()=>({byAct:{}}))
+  ]).then(([r,ent])=>{ window.__PUB=r; window.__PBENT=(ent&&ent.byAct)||{}; drawResults(); })
+   .catch(e=>{ $('#resList').innerHTML='<div class="note w"><span>⚠️</span><div>'+e.message+'</div></div>'; });
 }
 /** รายการที่ประกาศผลแล้ว → map act_id → จำนวนทีม */
 function publishedActs(){
@@ -12652,12 +12661,15 @@ function drawResults(){
   const q=(($('#resQ')&&$('#resQ').value)||'').trim();
   const pickCat=String((($('#resCat')||{}).value)||'');
   const onlyPub=$('#resOnlyPub')&&$('#resOnlyPub').checked;
+  const onlyEnt=$('#resOnlyEnt')&&$('#resOnlyEnt').checked;
+  const EN=window.__PBENT||{};
   const pub=publishedActs();
   const acts=(actsOf()||[]).filter(a=>String(a.status||'เปิด')!=='ปิด');
   const cats={};
   acts.forEach(a=>{
     const c=a.category||'อื่น ๆ';
     if(pickCat && c!==pickCat) return;
+    if(onlyEnt && !(Number(EN[String(a.act_id)]||0)>0) && !pub[String(a.act_id)]) return;
     if(onlyPub && !pub[String(a.act_id)]) return;
     if(q && String(a.act_name||'').indexOf(q)<0 && String(c).indexOf(q)<0) return;
     (cats[c]=cats[c]||[]).push(a);
@@ -12665,7 +12677,7 @@ function drawResults(){
   const names=Object.keys(cats).sort((a,b)=>a.localeCompare(b,'th'));
   const nAct=names.reduce((n,c)=>n+cats[c].length,0);
   const nPub=names.reduce((n,c)=>n+cats[c].filter(a=>pub[String(a.act_id)]).length,0);
-  $('#resCount').textContent = nAct? (nAct+' รายการ · ประกาศผลแล้ว '+nPub) : '';
+  $('#resCount').textContent = nAct? (nAct+(onlyEnt?' รายการที่มีผู้สมัคร':' รายการ')+' · ประกาศผลแล้ว '+nPub) : '';
   if(!names.length){ box.innerHTML='<div class="note i"><span>🔎</span><div>ไม่พบรายการที่ค้นหา</div></div>'; return; }
   box.innerHTML = names.map((c,i)=>{
     const list=cats[c].slice().sort((a,b)=>String(a.act_code||'').localeCompare(String(b.act_code||''),'th',{numeric:true}));
@@ -12683,7 +12695,8 @@ function drawResults(){
             <span class="code">${a.act_code||'–'}</span>
             <span style="min-width:0;flex:1">
               <span class="nm" style="display:block">${a.act_name}</span>
-              <span class="lv" style="display:block">ระดับชั้น ${a.level||'-'}${n? ' · '+n+' ทีม':''}</span></span>
+              <span class="lv" style="display:block">ระดับชั้น ${a.level||'-'}${
+                n? ' · ประกาศผล '+n+' ทีม' : (Number(EN[String(a.act_id)]||0)>0? ' · สมัคร '+EN[String(a.act_id)]+' ทีม' : ' · ยังไม่มีผู้สมัคร')}</span></span>
             ${n? '<span class="pub">● ประกาศผล</span>' : '<span class="wait">รอประกาศ</span>'}
           </button>`; }).join('')}
       </div>
