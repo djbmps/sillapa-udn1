@@ -9524,17 +9524,25 @@ function renderDash(){
   if(ME && ME.role==='school') return renderDashSchool(A);
   Promise.all([api('entryStats',{group:entryRound()}), api('publicResults',{group:entryRound()})])
    .then(([ent,pub])=>{
-    const pubActs=new Set(pub.results.map(r=>r.act_id));
+    const pubActs=new Set(pub.results.map(r=>String(r.act_id)));
+    /* นับ “กิจกรรมที่มีทีมสมัคร” ไม่ใช่จำนวนทีม และประกาศผลเทียบกับกิจกรรมที่มีผู้สมัครจริง */
+    const byAct=ent.byAct||{};
+    const openAct=A.filter(a=>a.status==='เปิด').length;
+    const actHas=Object.keys(byAct).filter(k=>Number(byAct[k])>0).length;
+    const pubHas=[...pubActs].filter(k=>Number(byAct[k]||0)>0).length || pubActs.size;
+    const pct=actHas? Math.round(pubHas*100/actHas) : 0;
+    const frac=(a,b)=>a+'<span style="font-size:15.3px;font-weight:600;opacity:.65"> / '+b+'</span>';
     $('#dashSub').textContent=SCOPE==='ALL'?'ระดับเขต':groupName(SCOPE);
     $('#dashStats').innerHTML=[
-      ['รายการที่เปิดแข่ง',A.filter(a=>a.status==='เปิด').length,'จากทั้งหมด '+A.length,
+      ['รายการที่เปิดแข่ง',openAct,'จากทั้งหมด '+A.length+' รายการ',
         "statJump('dashTbl')",'ดูรายการแข่งขันทั้งหมดในตารางด้านล่าง'],
-      [SCOPE==='ALL'?'ทีมตัวแทนเข้าเขต':'ทีมที่สมัครแล้ว',ent.teams,
-        'นักเรียน '+ent.students+' คน',
-        "go('entries')",'ดูว่ามีทีมใดสมัครบ้าง'],
-      ['ประกาศผลแล้ว',pubActs.size,'จาก '+A.length+' รายการ',
+      [SCOPE==='ALL'?'กิจกรรมที่มีทีมตัวแทน':'กิจกรรมที่มีทีมสมัคร', frac(actHas, A.length),
+        (SCOPE==='ALL'?'ทีมตัวแทน ':'ทีม ')+ent.teams+' ทีม · นักเรียน '+ent.students+' คน',
+        "go('entries')",'ดูว่ามีกิจกรรมใดสมัครบ้าง'],
+      ['ประกาศผลแล้ว', frac(pubHas, actHas),
+        'จากกิจกรรมที่มีผู้สมัคร'+(actHas? ' · '+pct+'%' : ''),
         "go('publish')",'ดูผลการแข่งขันที่ประกาศแล้ว'],
-      ['โรงเรียนที่ส่งเข้าแข่ง',ent.schools,'',
+      ['โรงเรียนที่ส่งเข้าแข่ง',ent.schools,'โรงเรียน',
         "goEntrants('school')",'ดูรายชื่อแยกตามโรงเรียน']
     ].map(statCard).join('');
     tbl($('#dashTbl'),['รายการแข่งขัน','ระดับชั้น','ทีมที่สมัคร','เกณฑ์','สถานะ'],
