@@ -480,6 +480,17 @@ body[data-view="admin"] .utilbar{display:none}
 .cert .sm{font-size:16.3px;opacity:.88}
 .cert .seal{position:absolute;left:0;right:0;bottom:13mm;text-align:center;font-size:15.3px}
 .cert .seal .l{border-bottom:1px dotted #6B5A3C;width:70mm;margin:0 auto 4px;height:14mm}
+/* การ์ดสถิติการเข้าชม — ลอยมุมล่างขวา ไม่กินพื้นที่เนื้อหา */
+.hitcard{position:fixed;right:16px;bottom:16px;z-index:60;background:#fff;border:1px solid var(--line);
+  border-radius:14px;box-shadow:0 10px 28px rgba(0,0,0,.16);padding:10px 14px;font-size:13.3px;
+  line-height:1.5;min-width:168px}
+.hitcard b.n{font-size:21.3px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--pri)}
+.hitcard .ttl{font-size:12.8px;font-weight:700;color:var(--ink-3);display:flex;align-items:center;gap:6px}
+.hitcard .sm2{font-size:12.3px;color:var(--ink-3)}
+.hitcard .x{margin-left:auto;cursor:pointer;color:var(--ink-3);font-size:14.3px;line-height:1;
+  background:none;border:0;padding:0 2px}
+@media(max-width:760px){ .hitcard{right:10px;bottom:10px;padding:8px 11px;min-width:0} }
+@media print{ .hitcard{display:none!important} }
 .certwrap{overflow:auto;padding-bottom:6px}
 /* ตารางตั้งค่าบรรทัดบนเกียรติบัตร — ข้อความ ขนาด ตำแหน่ง อยู่ในแถวเดียวกัน */
 .tplgrid{width:100%;border-collapse:collapse;font-size:14.3px;background:#fff}
@@ -1162,8 +1173,8 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
         <p>ปีการศึกษา 2569</p>
       </div>
       <div class="grid g4" style="margin-top:16px" id="homeStats"></div>
-      <!-- ตัวนับสถิติการเข้าชม — เว็บระดับเขต -->
-      <div id="homeHits" style="display:none;margin-top:12px"></div>
+      <!-- ตัวนับสถิติการเข้าชม — การ์ดลอยมุมล่างขวาของเว็บระดับเขต -->
+      <div id="homeHits" class="hitcard" style="display:none"></div>
       <div id="homeNewsWrap" style="margin-top:20px;display:none">
         <div style="display:flex;align-items:center;gap:10px;margin:0 0 12px">
           <h3 style="font-size:18.3px">ข่าวประชาสัมพันธ์</h3><span class="sp" style="flex:1"></span>
@@ -4757,9 +4768,8 @@ function pubPages(){
     x[0]==='vrf'   ? false :
     x[0]==='cert'  ? isOpen('cert_open') :
     x[0]==='subs'  ? subWin().open :
-    /* เมนู “เว็บกลุ่มโรงเรียน” มีเฉพาะบนเว็บระดับเขต และเฉพาะบัญชีที่ดูได้ทุกกลุ่ม
-       อยู่ในเว็บกลุ่มอยู่แล้วไม่ต้องมีหน้ารวมกลุ่มซ้ำ */
-    x[0]==='gsites'? (SCOPE==='ALL' && !lockedScope() && (DB.groups||[]).length>0) :
+    /* เมนู “เว็บกลุ่มโรงเรียน” ตัดออกจากแถบเมนู — ใช้ปุ่มบนแถบด้านบนแทน ไม่ให้ซ้ำซ้อน */
+    x[0]==='gsites'? false :
     /* รับสมัครกรรมการตัดสินทำที่ระดับเขตที่เดียว เว็บของกลุ่มโรงเรียนจึงไม่ต้องมีเมนูนี้ */
     x[0]==='apply' ? (SCOPE==='ALL') :
     /* ตารางแข่งขันขึ้นหน้าเว็บเมื่อผู้ดูแลกดเปิดแล้วเท่านั้น — ผู้ดูแลเห็นได้เสมอเพื่อตรวจก่อนเปิด */
@@ -9047,13 +9057,11 @@ function drawHits(){
   api('hitCounter',{scope:SCOPE, count:(first?'1':'')}).then(h=>{
     const n=v=>Number(v||0).toLocaleString('th-TH');
     box.style.display='';
-    box.innerHTML=`<div class="card"><div class="cb" style="padding:12px 16px;display:flex;gap:18px;flex-wrap:wrap;align-items:center">
-        <b style="font-size:15.3px">👁️ สถิติการเข้าชมเว็บไซต์</b>
-        <span><b style="font-size:20.3px">${n(h.total)}</b> <span class="hint">ครั้ง (ทั้งหมด)</span></span>
-        <span><b style="font-size:17.3px">${n(h.month)}</b> <span class="hint">ครั้ง (เดือนนี้)</span></span>
-        <span><b style="font-size:17.3px">${n(h.today)}</b> <span class="hint">ครั้ง (วันนี้)</span></span>
-        <span class="sp" style="flex:1"></span>
-        <span class="hint">เริ่มนับ ${qq(hitBE(h.since))}</span></div></div>`;
+    box.innerHTML=`<div class="ttl">👁️ ผู้เข้าชมเว็บไซต์
+        <button class="x" title="ซ่อน" onclick="document.getElementById('homeHits').style.display='none'">✕</button></div>
+      <div><b class="n">${n(h.total)}</b> <span class="sm2">ครั้ง</span></div>
+      <div class="sm2">วันนี้ ${n(h.today)} · เดือนนี้ ${n(h.month)}</div>
+      <div class="sm2" style="opacity:.8">เริ่มนับ ${qq(hitBE(h.since))}</div>`;
   }).catch(()=>{ box.style.display='none'; });
 }
 function renderHome(){
