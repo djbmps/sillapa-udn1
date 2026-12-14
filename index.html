@@ -9032,6 +9032,12 @@ function renderPage(p){
 
 /** ตัวนับสถิติการเข้าชมหน้าเว็บ — นับครั้งเดียวต่อการเปิดเว็บหนึ่งรอบ (ต่อแท็บ)
  *  เก็บยอดที่เซิร์ฟเวอร์ แยกตามเว็บ (เขต / แต่ละกลุ่ม) */
+/** วันที่จากเซิร์ฟเวอร์เป็น ค.ศ. — แปลงเป็น พ.ศ. ก่อนแสดง */
+function hitBE(v){
+  const m=String(v||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if(!m) return String(v||'');
+  return thDateLong((Number(m[1])+543)+'-'+m[2]+'-'+m[3]) || String(v||'');
+}
 function drawHits(){
   const box=$('#homeHits'); if(!box) return;
   if(SCOPE!=='ALL'){ box.style.display='none'; return; }   /* แสดงเฉพาะเว็บระดับเขต */
@@ -9047,7 +9053,7 @@ function drawHits(){
         <span><b style="font-size:17.3px">${n(h.month)}</b> <span class="hint">ครั้ง (เดือนนี้)</span></span>
         <span><b style="font-size:17.3px">${n(h.today)}</b> <span class="hint">ครั้ง (วันนี้)</span></span>
         <span class="sp" style="flex:1"></span>
-        <span class="hint">เริ่มนับ ${qq(thDateLong(h.since)||h.since||'')}</span></div></div>`;
+        <span class="hint">เริ่มนับ ${qq(hitBE(h.since))}</span></div></div>`;
   }).catch(()=>{ box.style.display='none'; });
 }
 function renderHome(){
