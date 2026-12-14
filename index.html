@@ -1206,8 +1206,11 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
     <!-- ---------- ตารางเหรียญ (สาธารณะ) ---------- -->
     <section class="page" id="p-medals">
       <div class="hd"><div><h2>ตารางเหรียญ</h2><p id="medSub"></p></div></div>
+      <!-- สรุปเหรียญรวมทั้งกลุ่ม/เขต -->
+      <div class="grid g4" id="medStats" style="margin-bottom:14px"></div>
       <div class="card"><div class="ch"><h3>สรุปเหรียญรางวัลรายโรงเรียน</h3><span class="sp"></span>
         <button class="btn g sm" id="medSortBtn" onclick="toggleMedalSort()">เรียงลำดับ</button>
+        <button class="btn g sm" onclick="medExport()">⬇ ดาวน์โหลด Excel</button>
         <span class="hint" id="medCount"></span></div>
         <div class="cb" style="padding:0;overflow:auto"><table id="medTbl"></table></div>
         <div class="cb" style="padding:10px 16px;border-top:1px solid var(--line)">
@@ -12622,7 +12625,8 @@ function medalRow(m,i){
     <td class="num">${m.w3}</td>
     <td class="num" style="color:var(--m-g);font-weight:700">${m.g}</td>
     <td class="num" style="color:var(--m-s);font-weight:700">${m.s}</td>
-    <td class="num" style="color:var(--m-b);font-weight:700">${m.b}</td></tr>`;
+    <td class="num" style="color:var(--m-b);font-weight:700">${m.b}</td>
+    <td class="num"><b>${Number(m.g||0)+Number(m.s||0)+Number(m.b||0)}</b></td></tr>`;
 }
 
 function renderResults(){
@@ -12938,8 +12942,68 @@ function drawMedals(){
   const b=$('#medSortBtn'); if(b) b.textContent=medalSortLabel();
   const c=$('#medCount'); if(c) c.textContent = rows.length? rows.length+' โรงเรียน' : '';
   const n=$('#medSortNote'); if(n) n.textContent = medalSortNote();
-  tbl($('#medTbl'),['อันดับ','โรงเรียน','ชนะเลิศ','รองชนะเลิศอันดับ 1','รองชนะเลิศอันดับ 2','ทอง','เงิน','ทองแดง'],
-    rows.map((m,i)=>medalRow(m,i)).join(''));
+
+  /* ---- สรุปเหรียญรวม ---- */
+  const sum=k=>rows.reduce((a,m)=>a+Number(m[k]||0),0);
+  const g=sum('g'), si=sum('s'), bz=sum('b'), w1=sum('w1');
+  const res=(r.results||[]);
+  const nAct=new Set(res.map(x=>String(x.act_id))).size;
+  const join=(res.length? res.filter(x=>String(x.medal||'')==='เข้าร่วม').length : 0);
+  const ms=$('#medStats');
+  if(ms) ms.innerHTML=[
+    ['เหรียญทอง', g, 'จากทั้งหมด '+(g+si+bz)+' เหรียญ', "statJump('medTbl')", 'ดูตารางรายโรงเรียน'],
+    ['เหรียญเงิน', si, '', "statJump('medTbl')", 'ดูตารางรายโรงเรียน'],
+    ['เหรียญทองแดง', bz, (join? 'เข้าร่วม '+join+' รางวัล':''), "statJump('medTbl')", 'ดูตารางรายโรงเรียน'],
+    ['รางวัลชนะเลิศ', w1, 'จาก '+nAct+' รายการที่ประกาศผล', "go('results')", 'ดูผลการแข่งขันรายรายการ']
+  ].map(statCard).join('');
+
+  const head=['อันดับ','โรงเรียน','ชนะเลิศ','รองชนะเลิศอันดับ 1','รองชนะเลิศอันดับ 2','ทอง','เงิน','ทองแดง','รวมเหรียญ'];
+  const foot = rows.length
+    ? `<tr style="background:var(--line-2);font-weight:700">
+         <td></td><td>รวมทั้ง${SCOPE==='ALL'?'เขต':'กลุ่ม'} ${rows.length} โรงเรียน</td>
+         <td class="num">${w1}</td><td class="num">${sum('w2')}</td><td class="num">${sum('w3')}</td>
+         <td class="num">${g}</td><td class="num">${si}</td><td class="num">${bz}</td>
+         <td class="num">${g+si+bz}</td></tr>` : '';
+  tbl($('#medTbl'), head,
+    rows.map((m,i)=>medalRow(m,i)).join('')+foot);
+}
+/** ดาวน์โหลดตารางเหรียญเป็นไฟล์ Excel — ชีตที่ 1 สรุปรายโรงเรียน ชีตที่ 2 ผลรายรายการ */
+async function medExport(){
+  const btn=event&&event.currentTarget;
+  const done=btn? btnBusy(btn,'กำลังสร้างไฟล์…') : ()=>{};
+  try{
+    const XL=await loadXlsx();
+    const r=window.__PUB||{medals:[],results:[]};
+    const rows=medalTally(r);
+    if(!rows.length) throw new Error('ยังไม่มีผลการแข่งขันที่ประกาศ');
+    const who = SCOPE==='ALL'? districtName() : groupName(SCOPE);
+    const sum=k=>rows.reduce((a,m)=>a+Number(m[k]||0),0);
+
+    const h1=['อันดับ','โรงเรียน','ชนะเลิศ','รองชนะเลิศอันดับ 1','รองชนะเลิศอันดับ 2','ทอง','เงิน','ทองแดง','รวมเหรียญ'];
+    const b1=rows.map((m,i)=>[i+1, cleanTxt(m.school), m.w1, m.w2, m.w3, m.g, m.s, m.b,
+      Number(m.g||0)+Number(m.s||0)+Number(m.b||0)]);
+    b1.push(['','รวมทั้งหมด '+rows.length+' โรงเรียน', sum('w1'), sum('w2'), sum('w3'),
+      sum('g'), sum('s'), sum('b'), sum('g')+sum('s')+sum('b')]);
+    const head=[[eventName()],[ (SCOPE==='ALL'?'ระดับเขตพื้นที่':'รอบคัดเลือก · ')+cleanTxt(who) ],
+      ['สรุปเหรียญรางวัลรายโรงเรียน · จัดทำเมื่อ '+thDateLong(todayBE())],[]];
+
+    const A={}; (DB.activities||[]).forEach(a=>A[a.act_id]=a);
+    const h2=['กลุ่มสาระ','รหัส','รายการแข่งขัน','ระดับชั้น','โรงเรียน','คะแนน','เหรียญ','อันดับ'];
+    const b2=(r.results||[]).slice().sort((x,y)=>{
+        const ax=A[x.act_id]||{}, ay=A[y.act_id]||{};
+        return String(ax.category||'').localeCompare(String(ay.category||''),'th')
+          || String(ax.act_code||'').localeCompare(String(ay.act_code||''),'th',{numeric:true})
+          || Number(x.rank)-Number(y.rank); })
+      .map(x=>{ const a=A[x.act_id]||{};
+        return [a.category||'', a.act_code||x.act_id, cleanTxt(a.act_name||''), a.level||'',
+                cleanTxt(x.school||''), x.total||'', x.medal||'', rankWord(x.rank)]; });
+
+    const wb=XL.utils.book_new();
+    XL.utils.book_append_sheet(wb, XL.utils.aoa_to_sheet(head.concat([h1]).concat(b1)), 'ตารางเหรียญ');
+    XL.utils.book_append_sheet(wb, XL.utils.aoa_to_sheet([h2].concat(b2)), 'ผลรายรายการ');
+    XL.writeFile(wb,'ตารางเหรียญ '+cleanTxt(who)+'.xlsx');
+  }catch(e){ alert(e.message||e); }
+  done();
 }
 const SCH_HEAD=['รายการแข่งขัน','ระดับชั้น','เวลา','สนามแข่งขัน','สถานะ'];
 function renderSched(){
