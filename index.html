@@ -5842,7 +5842,8 @@ function cardTeamHTML(items){
       <div style="flex:1;min-width:0"><b>${qq(x.name)}</b>
         <div class="hint" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${
           qq(x.level|| (x.kind==='coach'?'ครูผู้ฝึกสอน':''))}</div></div>
-      <button class="btn g sm" onclick="uploadPhoto(${i})">${x.photo_url?'เปลี่ยนรูป':'📷 รูป'}</button>
+      <button class="btn g sm" style="white-space:nowrap" onclick="uploadPhoto(${i})">${
+        x.photo_url?'🔁 เปลี่ยนรูป':'📷 อัปโหลดรูป'}</button>
     </div>`; };
   const col=(ttl,arr)=>`<div class="tmcol"><div class="tmct">${ttl} (${arr.length})</div>`+
     (arr.length? arr.map(row).join('')
