@@ -13482,9 +13482,12 @@ function scrCalc(){
   /* ผลรอบคัดเลือกของกลุ่ม — จับคู่จากชื่อโรงเรียน (ในกลุ่มเดียวกันชื่อไม่ซ้ำ) */
   const gRes=(SCR.gRes||[]).filter(r=>scrKey(cleanName(r.school||''))===me);
   const byAct={}; gRes.forEach(r=>{ byAct[String(r.act_id)]=r; });
-  /* ทีมของเราที่ถูกโอนขึ้นรอบระดับเขต = รายการที่ได้เป็นตัวแทนกลุ่ม */
-  const repActs=[...new Set((SCR.dEnt||[]).filter(x=>String(x.smis||'')===smis).map(x=>String(x.act_id)))];
-  const repSet=new Set(repActs);
+  /* ตัวแทนกลุ่ม = รายการที่โรงเรียนชนะเลิศเหรียญทอง (เกณฑ์เดียวกับหน้าโอนตัวแทน)
+     รวมกับรายการที่กลุ่มโอนขึ้นรอบระดับเขตให้แล้ว */
+  const winSet=new Set(gRes.filter(r=>Number(r.rank)===1 && String(r.medal||'')==='ทอง').map(r=>String(r.act_id)));
+  const promoted=new Set((SCR.dEnt||[]).filter(x=>String(x.smis||'')===smis).map(x=>String(x.act_id)));
+  const repSet=new Set([...promoted, ...winSet]);
+  const repActs=[...repSet];
   /* ผลรอบระดับเขตของเรา — ตรวจทั้งชื่อโรงเรียนและต้องเป็นรายการที่เราเป็นตัวแทน */
   const dRes=(SCR.dRes||[]).filter(r=>repSet.has(String(r.act_id)) && scrKey(cleanName(r.school||''))===me);
   const dByAct={}; dRes.forEach(r=>{ dByAct[String(r.act_id)]=r; });
@@ -13494,7 +13497,7 @@ function scrCalc(){
   mine.forEach(e=>(e.coaches||[]).forEach(c=>coa.add(scrKey((c.prefix||'')+(c.name||'')))));
   const cnt=m=>gRes.filter(r=>r.medal===m).length;
   const rk=n=>gRes.filter(r=>Number(r.rank)===n).length;
-  return {A, mine, gRes, byAct, repActs, repSet, dRes, dByAct,
+  return {A, mine, gRes, byAct, repActs, repSet, winSet, promoted, dRes, dByAct,
     nAct:new Set(mine.map(e=>String(e.act_id))).size, nTeam:mine.length,
     nStu:nStu, nCoach:coa.size,
     g:cnt('ทอง'), s:cnt('เงิน'), b:cnt('ทองแดง'),
@@ -13504,7 +13507,7 @@ function scrDash(){
   const box=$('#scrDash'); if(!box||!SCR) return;
   const d=scrCalc();
   const cards=[
-    ['รายการที่ส่งแข่งขัน', d.nAct, 'นักเรียน '+d.nStu+' คน'],
+    ['รายการที่ส่งแข่งขัน', d.nAct, 'รายการ'],
     ['ประกาศผลแล้ว', d.gRes.length, 'จาก '+d.nAct+' รายการที่ส่ง'],
     ['เหรียญรางวัล', d.g+d.s+d.b, 'ทอง '+d.g+' · เงิน '+d.s+' · ทองแดง '+d.b],
     ['ตัวแทนไปแข่งระดับเขต', d.repActs.length, d.repActs.length? 'รายการ' : 'ยังไม่มีรายการที่ได้เป็นตัวแทน']
@@ -13551,7 +13554,6 @@ function scrBuild(){
       <div class="dline" style="margin-top:16px">1. <b>สรุปภาพรวมของโรงเรียน</b></div>
       <table class="sm" style="margin-top:4px;width:100%"><tbody>
         <tr><td style="width:42%">รายการที่ส่งเข้าแข่งขัน</td><td><b>${d.nAct}</b> รายการ</td></tr>
-        <tr><td>นักเรียนผู้เข้าแข่งขัน</td><td><b>${d.nStu}</b> คน</td></tr>
         <tr><td>รายการที่ประกาศผลแล้ว</td><td><b>${d.gRes.length}</b> รายการ · ยังไม่ประกาศผล ${Math.max(0,d.nAct-d.gRes.length)} รายการ</td></tr>
         <tr><td>ผลรางวัล</td><td>เหรียญทอง <b>${d.g}</b> · เหรียญเงิน <b>${d.s}</b> · เหรียญทองแดง <b>${d.b}</b></td></tr>
         <tr><td>อันดับที่ได้รับ</td><td>ชนะเลิศ <b>${d.w1}</b> · รองชนะเลิศอันดับที่ 1 <b>${d.w2}</b> · รองชนะเลิศอันดับที่ 2 <b>${d.w3}</b></td></tr>
@@ -13607,26 +13609,31 @@ function scrBuild(){
         <span class="tiny">· ${d.repActs.length} รายการ</span></div>`;
 
   if(!d.repActs.length){
-    h+=`<div class="tiny" style="margin:4px 0">— ยังไม่มีรายการที่ได้เป็นตัวแทนกลุ่มโรงเรียน —</div>`;
+    h+=`<div class="tiny" style="margin:4px 0">— ยังไม่มีรายการที่ชนะเลิศและได้เหรียญทอง จึงยังไม่มีรายการที่เป็นตัวแทนกลุ่มโรงเรียน —</div>`;
   } else {
     const rep=d.repActs.map(id=>d.A[id]||{act_id:id})
       .sort((x,y)=>String(x.category||'').localeCompare(String(y.category||''),'th')
         || String(x.act_code||x.act_id).localeCompare(String(y.act_code||y.act_id),'th',{numeric:true}));
     const anyD=rep.some(a=>d.dByAct[String(a.act_id)]);
     h+=`<table class="sm" style="margin-top:4px;width:100%"><thead><tr>
-        <th style="width:34px">ที่</th><th style="width:64px">รหัส</th><th>รายการแข่งขัน</th>
-        <th style="width:84px">ระดับชั้น</th><th style="width:70px">ผลรอบกลุ่ม</th>
-        <th style="width:150px">ผลระดับเขต</th></tr></thead><tbody>
+        <th style="width:34px">ที่</th><th style="width:60px">รหัส</th><th>รายการแข่งขัน</th>
+        <th style="width:80px">ระดับชั้น</th><th style="width:64px">ผลรอบกลุ่ม</th>
+        <th style="width:112px">สถานะการโอน</th>
+        <th style="width:140px">ผลระดับเขต</th></tr></thead><tbody>
       ${rep.map((a,i)=>{ const g=d.byAct[String(a.act_id)], dr=d.dByAct[String(a.act_id)];
+        const sent=d.promoted.has(String(a.act_id));
         return `<tr><td class="num">${i+1}</td><td class="num">${qq(a.act_code||a.act_id)}</td>
           <td>${qq(a.act_name||a.act_id)}<div class="tiny">${qq(a.category||'')}</div></td>
           <td>${qq(a.level||'')}</td>
           <td class="num">${g? qq(g.medal||'')+(g.rank? ' · '+rankWord(g.rank).replace('รองชนะเลิศอันดับที่ ','รองฯ ') : '') : '—'}</td>
+          <td>${sent? 'กลุ่มโอนขึ้นเขตแล้ว' : '<span class="tiny">รอกลุ่มโอนข้อมูล</span>'}</td>
           <td>${dr? (qq(dr.medal||'')+' · '+rankWord(dr.rank)+(dr.total? ' ('+dr.total+' คะแนน)' : ''))
                   : '<span class="tiny">ยังไม่ประกาศผล</span>'}</td></tr>`;
         }).join('')}
-      </tbody></table>`;
-    if(!anyD) h+=`<div class="tiny" style="margin-top:6px">ผลการแข่งขันระดับเขตจะขึ้นให้อัตโนมัติเมื่อเขตพื้นที่ประกาศผลแล้ว</div>`;
+      </tbody></table>
+      <div class="tiny" style="margin-top:6px">รายการที่<b>ชนะเลิศและได้เหรียญทอง</b>ถือเป็นตัวแทนของกลุ่มโรงเรียนไปแข่งขันระดับเขตพื้นที่การศึกษา
+        · คอลัมน์สถานะการโอนจะเปลี่ยนเป็น “กลุ่มโอนขึ้นเขตแล้ว” เมื่อผู้ดูแลกลุ่มกดโอนข้อมูลให้</div>`;
+    if(!anyD) h+=`<div class="tiny" style="margin-top:4px">ผลการแข่งขันระดับเขตจะขึ้นให้อัตโนมัติเมื่อเขตพื้นที่ประกาศผลแล้ว</div>`;
   }
 
   h+=`<div class="dfoot" style="page-break-inside:avoid">
