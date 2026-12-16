@@ -1099,6 +1099,7 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
         <!-- รวมสองหน้าเดิม (รายชื่อกรรมการ + จุดแข่งขัน/ชุดคณะ) ไว้ในเมนูเดียว
              สลับกันได้ด้วยแถบแท็บบนหัวหน้าทั้งสองหน้า -->
         <button class="nv" data-p="staff" data-role="district_admin,group_admin" data-perm="certadm"><i>👥</i>คณะกรรมการดำเนินงาน</button>
+        <button class="nv" data-p="central" data-role="district_admin,group_admin" data-perm="certadm"><i>🏛️</i>คณะกรรมการกลางกลุ่มสาระ</button>
       </div></div>
 
       <div class="ng" data-sec="sc"><span class="ngh" onclick="togSec(this)">บันทึกคะแนน &amp; ประกาศผล<i class="cv">▾</i></span><div class="ngb">
@@ -2635,6 +2636,40 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
         <button class="btn g sm" onclick="clearStaffGroup()">🗑️ ล้างรายชื่อในคณะนี้</button></div>
         <div class="cb" style="padding:0;overflow:auto"><table id="stTbl"></table></div></div>
 
+    </section>
+
+    <!-- ---------- คณะกรรมการกลางรายกลุ่มสาระ (หลังบ้าน) ----------
+         เก็บในตารางเดียวกับคณะกรรมการดำเนินงาน โดยใช้ ชุด = “คณะกรรมการกลาง” และ คณะ = ชื่อกลุ่มสาระ
+         จึงขึ้นในคำสั่งแต่งตั้ง บัตรประจำตัว และเกียรติบัตร ได้เหมือนคณะอื่นทันที -->
+    <section class="page" id="p-central">
+      <div class="hd"><div><h2>คณะกรรมการกลางกลุ่มสาระ</h2><p id="cnSub"></p></div><span class="sp"></span>
+        <button class="btn g sm" onclick="cnTemplate()">⬇️ เทมเพลต Excel</button>
+        <button class="btn g sm" onclick="openStaffImport('central')">📥 นำเข้ารายชื่อจากไฟล์</button>
+        <button class="btn g sm" onclick="cnPrint()">📄 พิมพ์บัญชีรายชื่อ</button></div>
+
+      <div class="card" style="margin-bottom:14px"><div class="cb">
+        <div class="row">
+          <div class="fld" style="flex:2;min-width:280px;margin:0"><label>กลุ่มสาระการเรียนรู้</label>
+            <select id="cn_cat" onchange="cnPickCat()"></select></div>
+          <div class="fld" style="flex:1;min-width:190px;margin:0"><label>ค้นหา</label>
+            <input id="cn_q" placeholder="ชื่อ / หน่วยงาน / ตำแหน่ง…" oninput="cnDraw()"></div>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn sm" onclick="cnEdit(null)">+ เพิ่มรายชื่อ</button>
+          <span class="sp" style="flex:1"></span>
+          <span class="hint" id="cnCount"></span>
+        </div>
+      </div></div>
+
+      <div class="card" style="margin-bottom:14px"><div class="ch"><h3 id="cnTtl">บัญชีรายชื่อ</h3><span class="sp"></span>
+        <button class="btn g sm" onclick="cnClear()">🗑️ ล้างรายชื่อคณะนี้</button></div>
+        <div class="cb" style="padding:0;overflow:auto"><table id="cnTbl"></table></div></div>
+
+      <div class="card"><div class="ch"><h3>ภาพรวมทุกกลุ่มสาระ</h3><span class="sp"></span>
+        <span class="hint" id="cnOvSum"></span></div>
+        <div class="cb" style="padding:0;overflow:auto;max-height:52vh"><table id="cnOv"></table></div></div>
+
+      <div id="cnPrintArea" class="printarea" style="margin-top:14px"></div>
     </section>
 
     <!-- ---------- คณะกรรมการดำเนินงาน · แท็บตั้งจุดแข่งขัน & ชุดคณะ (หลังบ้าน) ---------- -->
@@ -4476,6 +4511,7 @@ function canDo(key){ return !!(ME && (ME.own || (ME.perm||[]).indexOf(key)>=0));
 const PERM_LABEL={actedit:'จัดการรายการ & เกณฑ์',entries:'ลงทะเบียนแข่งขัน',score:'บันทึกคะแนนผลการแข่งขัน',
   publish:'ประกาศผล',promote:'โอนตัวแทนเข้าเขต',judges:'ทำเนียบคณะกรรมการตัดสิน',
   certadm:'ระบบเกียรติบัตร & คณะกรรมการดำเนินงาน',cards:'บัตรประจำตัว',newsmgr:'ประชาสัมพันธ์',
+  central:'คณะกรรมการกลางกลุ่มสาระ',
   site:'หน้าเว็บ & แบนเนอร์',print:'พิมพ์เอกสาร',perm:'เปิด-ปิดสิทธิ์การพิมพ์',
   sched:'ตารางแข่งขัน & สนามแข่งขัน'};
 const PERM_PRESET={
@@ -4511,11 +4547,12 @@ const PUBLIC_PAGES=[['home','หน้าแรก'],['acts','รายการ
 
 /** หน้าหลังบ้าน — ต้องเข้าสู่ระบบก่อนเสมอ ผู้ชมทั่วไปเปิดไม่ได้ */
 const ADMIN_PAGES=['dash','actedit','rulesmgr','entries','score','publish','promote','certadm','cards',
-  'judges','judgeapp','perm','season','backup','newsmgr','site','print','groups','admins','submgr','schedmgr','region','staff','order'];
+  'judges','judgeapp','perm','season','backup','newsmgr','site','print','groups','admins','submgr','schedmgr','region','staff','order','central'];
 /** หน้าไหนต้องใช้สิทธิ์อะไร (ไม่อยู่ในนี้ = เปิดได้ทุกแอดมิน) */
 const PAGE_PERM={actedit:'actedit',rulesmgr:'actedit',entries:'entries',score:'score',publish:'publish',
   promote:'promote',judges:'judges',judgeapp:'judges',certadm:'certadm',cards:'cards',
-  newsmgr:'newsmgr',site:'site',print:'print',perm:'perm',schedmgr:'sched',region:'promote',staff:'certadm',order:'certadm'};
+  newsmgr:'newsmgr',site:'site',print:'print',perm:'perm',schedmgr:'sched',region:'promote',
+  staff:'certadm',order:'certadm',central:'certadm'};
 const OWNER_PAGES=['admins','season','backup'];
 function isAdminPage(p){ return ADMIN_PAGES.indexOf(p)>=0; }
 /** ผู้ที่ยังไม่เข้าสู่ระบบ: บังคับให้อยู่หน้าสาธารณะ และถ้าค้างอยู่ที่หน้าหลังบ้าน (เช่นลิงก์เก่าในช่อง URL)
@@ -8049,7 +8086,7 @@ function renderCertAdm(){
 let ORDER=null, STAFF_UNIT='', STAFF_DUTY='';
 /** หนีอักขระพิเศษก่อนใส่ลงหน้าเว็บ */
 function esc(v){ return qq(v); }
-const ROLE_OPTS=['ประธานกรรมการ','รองประธานกรรมการ','กรรมการ','กรรมการและเลขานุการ','กรรมการและผู้ช่วยเลขานุการ'];
+const ROLE_OPTS=['ประธานกรรมการ','รองประธานกรรมการ','กรรมการ','กรรมการและเลขานุการ','กรรมการและผู้ช่วยเลขานุการ','ที่ปรึกษา'];
 /** เลขลำดับในคำสั่ง — ใช้เลขอารบิก */
 function fmtNo(n){ return String(n==null?'':n); }
 /** ชุดหลัก (unit ว่าง) — เว็บของเขตคือคณะกรรมการเขตพื้นที่ เว็บของกลุ่มคือคณะกรรมการของกลุ่มนั้น */
@@ -8297,23 +8334,31 @@ function xlRows(aoa){
   return out;
 }
 
-function openStaffImport(){
+/** หลังนำเข้ารายชื่อ — รีเฟรชหน้าที่กำลังเปิดอยู่ (คณะกรรมการดำเนินงาน หรือ คณะกรรมการกลาง) */
+function staffAfterImport(){
+  if(PAGE==='central'){ try{ return renderCentral(); }catch(e){} }
+  renderStaff();
+}
+function openStaffImport(mode){
   if(!ME) return alert('กรุณาเข้าสู่ระบบก่อน');
-  const us=staffUnits();
+  /* เปิดจากหน้าคณะกรรมการกลาง — ใช้เทมเพลตและชุดของคณะกลางให้เลย */
+  const isCen = (mode==='central' || PAGE==='central');
+  const us=staffUnits(); if(isCen && us.indexOf(CENTRAL_UNIT)<0) us.push(CENTRAL_UNIT);
+  const defUnit = isCen? CENTRAL_UNIT : STAFF_UNIT;
   IM_FILE=[];
-  openModal('นำเข้ารายชื่อทีละหลายคน',
+  openModal(isCen? 'นำเข้ารายชื่อคณะกรรมการกลาง' : 'นำเข้ารายชื่อทีละหลายคน',
     `<div class="card" style="margin-bottom:14px"><div class="cb">
        <b style="display:block;margin-bottom:4px">วิธีที่ 1 · นำเข้าจากไฟล์ Excel (ได้ครบทุกคณะในครั้งเดียว)</b>
        <div class="hint" style="margin-bottom:9px">ดาวน์โหลดเทมเพลตที่มีชื่อคณะครบตามที่ตั้งไว้ กรอกชื่อใน Excel แล้วอัปโหลดกลับ</div>
        <div class="row">
-         <button type="button" class="btn g sm" onclick="staffTemplate()">⬇ ดาวน์โหลดเทมเพลต Excel</button>
+         <button type="button" class="btn g sm" onclick="${isCen?'cnTemplate()':'staffTemplate()'}">⬇ ดาวน์โหลดเทมเพลต Excel</button>
          <button type="button" class="btn g sm" onclick="document.getElementById('im_file').click()">📤 นำเข้าไฟล์รายชื่อ</button>
          <input type="file" id="im_file" accept=".xlsx,.xls,.csv" style="display:none" onchange="imPickFile(this)">
          <span class="hint" id="im_filemsg"></span></div>
      </div></div>
      <div class="grid g2">
       <div class="fld"><label>ชุด / จุดแข่งขัน</label>
-        <select id="im_unit" onchange="imFillDuty()">${us.map(u=>`<option value="${esc(u)}" ${u===STAFF_UNIT?'selected':''}>${esc(unitLabel(u))}</option>`).join('')}</select></div>
+        <select id="im_unit" onchange="imFillDuty()">${us.map(u=>`<option value="${esc(u)}" ${u===defUnit?'selected':''}>${esc(unitLabel(u))}</option>`).join('')}</select></div>
       <div class="fld"><label>นำเข้าเข้าคณะ</label><select id="im_duty"></select></div>
      </div>
      <div class="fld"><label>วิธีที่ 2 · วางรายชื่อจากคำสั่งเดิม (ทีละคณะ ตามที่เลือกด้านบน)</label>
@@ -8325,7 +8370,7 @@ function openStaffImport(){
       const rep=$('#im_replace').checked?'Y':'N';
       if(IM_FILE.length){
         const r=await api('importStaffBulk',{scope:SCOPE, replace:rep, rows:IM_FILE});
-        IM_FILE=[]; renderStaff();
+        IM_FILE=[]; staffAfterImport();
         alert('นำเข้าจากไฟล์แล้ว '+r.added+' รายชื่อ · '+r.groups+' คณะ'+
           (r.removed?'\nลบรายชื่อเดิม '+r.removed+' รายการ':'')+
           (r.skipped?'\nข้าม '+r.skipped+' แถวที่ไม่มีชื่อหรือไม่ระบุคณะ':''));
@@ -8336,7 +8381,8 @@ function openStaffImport(){
       const r=await api('importStaff',{scope:SCOPE, unit:$('#im_unit').value, duty:$('#im_duty').value,
         replace:rep, rows:rows});
       STAFF_UNIT=$('#im_unit').value; STAFF_DUTY=$('#im_duty').value;
-      renderStaff();
+      if(STAFF_UNIT===CENTRAL_UNIT) CN_CAT=STAFF_DUTY;
+      staffAfterImport();
       alert('นำเข้าแล้ว '+r.added+' รายชื่อ'+(r.removed?' · ลบของเดิม '+r.removed+' รายชื่อ':'')+
         (r.skipped?' · ข้าม '+r.skipped+' แถวที่ไม่มีชื่อ':''));
     }, 'นำเข้ารายชื่อ');
@@ -8389,6 +8435,7 @@ function imParse(){
 }
 function normRole(r){
   const t=String(r||'').replace(/\s+/g,'').replace(/\//g,'และ').replace(/ผช\.|ผู้ช่วย/g,'ผู้ช่วย');
+  if(/ปรึกษา/.test(t)) return 'ที่ปรึกษา';
   if(/ประธาน/.test(t) && /รอง/.test(t)) return 'รองประธานกรรมการ';
   if(/ประธาน/.test(t)) return 'ประธานกรรมการ';
   if(/ผู้ช่วยเลขา/.test(t)) return 'กรรมการและผู้ช่วยเลขานุการ';
@@ -8654,6 +8701,214 @@ async function delStaff(id){
   try{ await api('deleteStaff',{staff_id:id});
     window.__STAFF=(window.__STAFF||[]).filter(x=>x.staff_id!==id);
     refreshStaff(1); }catch(e){ alert(e.message); }
+}
+
+/* ============================ คณะกรรมการกลางรายกลุ่มสาระ ============================
+   ใช้ตาราง Staff ร่วมกับคณะกรรมการดำเนินงาน — ชุด (unit) = "คณะกรรมการกลาง"
+   และชื่อคณะ (duty) = ชื่อกลุ่มสาระ  จึงเข้าคำสั่งแต่งตั้ง บัตรประจำตัว และเกียรติบัตรได้ทันที */
+const CENTRAL_UNIT='คณะกรรมการกลาง';
+let CN_CAT='';
+/** รายชื่อกลุ่มสาระจากรายการแข่งขันจริง + กลุ่มสาระที่เคยมีรายชื่อไว้แล้ว */
+function cnCats(){
+  const set=new Set(actsOf().map(a=>String(a.category||'').trim()).filter(Boolean));
+  (window.__STAFF||[]).filter(x=>String(x.unit||'')===CENTRAL_UNIT)
+    .forEach(x=>{ const d=String(x.duty||'').trim(); if(d) set.add(d); });
+  return [...set].sort((a,b)=>a.localeCompare(b,'th'));
+}
+/** รายชื่อในคณะกลางของกลุ่มสาระที่เลือก เรียงตามลำดับในคณะ */
+function cnRows(cat){
+  return (window.__STAFF||[])
+    .filter(x=>String(x.unit||'')===CENTRAL_UNIT && String(x.duty||'')===String(cat||CN_CAT))
+    .slice().sort((a,b)=>(Number(a.seq)||0)-(Number(b.seq)||0));
+}
+function renderCentral(local){
+  const sub=$('#cnSub');
+  if(sub) sub.textContent=(SCOPE==='ALL'? 'ระดับเขต — '+districtName() : groupName(SCOPE))+
+    ' · คณะกรรมการกลางกำกับทุกกิจกรรมในกลุ่มสาระนั้น';
+  if(local && window.__STAFF){ cnFill(); cnDraw(); staffSyncBG(); return; }
+  const c=$('#cnCount'); if(c) c.textContent='กำลังโหลด…';
+  api('listStaff',{scope:SCOPE}).then(rows=>{ window.__STAFF=rows||[]; cnFill(); cnDraw(); })
+    .catch(e=>{ if(c) c.textContent='โหลดไม่สำเร็จ: '+e.message; });
+}
+function cnFill(){
+  const sel=$('#cn_cat'); if(!sel) return;
+  const cats=cnCats();
+  if(!cats.length){ sel.innerHTML='<option value="">— ยังไม่มีกลุ่มสาระ —</option>'; CN_CAT=''; return; }
+  if(cats.indexOf(CN_CAT)<0) CN_CAT=cats[0];
+  const n={}; (window.__STAFF||[]).filter(x=>String(x.unit||'')===CENTRAL_UNIT)
+    .forEach(x=>{ const d=String(x.duty||''); n[d]=(n[d]||0)+1; });
+  sel.innerHTML=cats.map(c=>`<option value="${esc(c)}">${esc(c)} — ${n[c]||0} คน</option>`).join('');
+  sel.value=CN_CAT;
+}
+function cnPickCat(){ CN_CAT=$('#cn_cat').value; cnDraw(); }
+function cnDraw(){
+  const sel=$('#cn_cat'); if(sel) CN_CAT=sel.value||CN_CAT;
+  const q=(($('#cn_q')||{}).value||'').trim();
+  let rows=cnRows(CN_CAT);
+  const all=rows.length;
+  if(q) rows=rows.filter(x=>((x.prefix||'')+(x.name||'')+' '+(x.org||'')+' '+(x.position||'')+' '+(x.role||'')).indexOf(q)>=0);
+  const ttl=$('#cnTtl'); if(ttl) ttl.textContent='บัญชีรายชื่อ — '+(CN_CAT||'(ยังไม่เลือกกลุ่มสาระ)');
+  const cnt=$('#cnCount'); if(cnt) cnt.textContent=all? all+' คน' : 'ยังไม่มีรายชื่อในกลุ่มสาระนี้';
+  tbl($('#cnTbl'),['ที่','ชื่อ-สกุล','ตำแหน่ง','หน่วยงาน','บทบาทในคณะ','จัดการ'],
+    rows.map((x,i)=>`<tr><td class="num">${i+1}</td>
+      <td><b>${esc((x.prefix||'')+(x.name||''))}</b></td>
+      <td>${esc(x.position||'')}</td><td>${esc(cleanName(x.org||''))}</td>
+      <td>${esc(x.role||'กรรมการ')}</td>
+      <td style="white-space:nowrap">
+        <button class="btn g sm" title="เลื่อนขึ้น" onclick="moveStaff('${x.staff_id}',-1)">▲</button>
+        <button class="btn g sm" title="เลื่อนลง" onclick="moveStaff('${x.staff_id}',1)">▼</button>
+        <button class="btn g sm" onclick="cnEdit('${x.staff_id}')">แก้ไข</button>
+        <button class="btn g sm" onclick="cnDel('${x.staff_id}')">ลบ</button></td></tr>`).join('')
+    || `<tr><td colspan="6" style="padding:26px;text-align:center;color:var(--ink-3)">${
+        all? 'ไม่พบรายชื่อตามที่ค้นหา'
+           : 'ยังไม่มีรายชื่อ — กด “+ เพิ่มรายชื่อ” หรือดาวน์โหลดเทมเพลต Excel แล้วนำเข้าทีเดียวทุกกลุ่มสาระ'}</td></tr>`);
+  cnOverview();
+}
+/** ตารางภาพรวม — กลุ่มสาระไหนมีคณะกลางครบแล้วบ้าง */
+function cnOverview(){
+  const box=$('#cnOv'); if(!box) return;
+  const cats=cnCats(), A=actsOf();
+  let done=0;
+  const body=cats.map((c,i)=>{
+    const r=cnRows(c), nAct=A.filter(a=>String(a.category||'')===c).length;
+    if(r.length) done++;
+    const chair=r.find(x=>String(x.role||'')==='ประธานกรรมการ');
+    return `<tr${String(c)===String(CN_CAT)?' style="background:var(--line-2)"':''}>
+      <td class="num">${i+1}</td>
+      <td><a href="javascript:void(0)" onclick="cnGo('${esc(c).replace(/'/g,"\\'")}')"><b>${esc(c)}</b></a></td>
+      <td class="num">${nAct}</td><td class="num">${r.length}</td>
+      <td>${chair? esc((chair.prefix||'')+chair.name) : '<span class="pill w">ยังไม่มีประธาน</span>'}</td></tr>`;
+  }).join('');
+  tbl(box,['ที่','กลุ่มสาระ','กิจกรรม','กรรมการกลาง','ประธานคณะ'],body);
+  const sum=$('#cnOvSum');
+  if(sum) sum.textContent='ตั้งคณะแล้ว '+done+' จาก '+cats.length+' กลุ่มสาระ';
+}
+function cnGo(cat){ CN_CAT=cat; cnFill(); cnDraw(); }
+/** เพิ่ม/แก้ไขรายชื่อในคณะกลาง — ชุดถูกตรึงไว้ที่ “คณะกรรมการกลาง” ไม่ต้องเลือกเอง */
+function cnEdit(id){
+  if(!ME) return alert('กรุณาเข้าสู่ระบบก่อน');
+  if(!CN_CAT) return alert('เลือกกลุ่มสาระก่อนค่ะ');
+  const x=(window.__STAFF||[]).find(v=>v.staff_id===id)
+    ||{scope:SCOPE,cert_ok:'Y',unit:CENTRAL_UNIT,duty:CN_CAT,role:'กรรมการ'};
+  const cats=cnCats();
+  openModal(id?'แก้ไขรายชื่อคณะกรรมการกลาง':'เพิ่มรายชื่อคณะกรรมการกลาง',
+    `<div class="fld"><label>กลุ่มสาระการเรียนรู้</label><select id="c_duty">${
+        cats.map(c=>`<option value="${esc(c)}" ${String(c)===String(x.duty||CN_CAT)?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
+     <div class="grid g3">
+      <div class="fld"><label>คำนำหน้า</label>${selOther('c_prefix', OPT_PREFIX_ADULT, x.prefix||'', 'คำนำหน้าอื่น ๆ')}</div>
+      <div class="fld" style="grid-column:span 2"><label>ชื่อ-สกุล</label><input id="c_name" value="${esc(x.name||'')}"></div></div>
+     <div class="grid g3">
+      <div class="fld"><label>ตำแหน่ง</label>${selOther('c_position', OPT_POSITION, String(x.position||'').replace(/\s*(ชำนาญการพิเศษ|ชำนาญการ|เชี่ยวชาญพิเศษ|เชี่ยวชาญ)\s*/,'').trim(), 'ตำแหน่งอื่น ๆ')}</div>
+      <div class="fld"><label>วิทยฐานะ</label>${selOther('c_rank', OPT_RANK, (String(x.position||'').match(/(ชำนาญการพิเศษ|ชำนาญการ|เชี่ยวชาญพิเศษ|เชี่ยวชาญ)/)||[''])[0], '', false)}</div>
+      <div class="fld"><label>หน่วยงาน</label>${selOther('c_org', orgOptions(), x.org||'', 'ชื่อหน่วยงาน')}</div></div>
+     <div class="grid g2">
+      <div class="fld"><label>บทบาทในคณะ (พิมพ์ลงคำสั่ง)</label><select id="c_role">${
+        ROLE_OPTS.map(r=>`<option ${String(x.role||'กรรมการ')===r?'selected':''}>${r}</option>`).join('')}</select></div>
+      <div class="fld"><label>ลำดับในคณะ</label><input id="c_seq" type="number" min="1" value="${Number(x.seq)||''}"
+        placeholder="เว้นว่างให้ต่อท้าย"></div></div>
+     <label style="font-size:14.3px"><input type="checkbox" id="c_ok" ${String(x.cert_ok||'Y')!=='N'?'checked':''}> เปิดให้ดาวน์โหลดเกียรติบัตรของคนนี้</label>`,
+    async()=>{
+      const rk=selVal('c_rank');
+      const o={staff_id:id||'', scope:SCOPE, unit:CENTRAL_UNIT, duty:$('#c_duty').value,
+        prefix:selVal('c_prefix'), name:$('#c_name').value.trim(),
+        position:[selVal('c_position'), (rk&&rk!=='ไม่มีวิทยฐานะ')?rk:''].filter(Boolean).join(' '),
+        org:selVal('c_org'), role:$('#c_role').value,
+        seq:Number($('#c_seq').value)||'', cert_ok:$('#c_ok').checked?'Y':'N'};
+      if(!o.name) throw new Error('กรุณากรอกชื่อ-สกุล');
+      if(!o.duty) throw new Error('กรุณาเลือกกลุ่มสาระ');
+      const row=await api('saveStaff',{staff:o});
+      CN_CAT=o.duty;
+      dbPutRow(window.__STAFF=(window.__STAFF||[]), 'staff_id', row);
+      cnFill(); cnDraw();
+    });
+}
+async function cnDel(id){
+  if(!confirm('ลบรายชื่อนี้ออกจากคณะกรรมการกลาง?')) return;
+  try{ await api('deleteStaff',{staff_id:id});
+    window.__STAFF=(window.__STAFF||[]).filter(x=>x.staff_id!==id);
+    cnFill(); cnDraw(); }catch(e){ alert(e.message); }
+}
+async function cnClear(){
+  if(!CN_CAT) return alert('เลือกกลุ่มสาระก่อนค่ะ');
+  if(!cnRows(CN_CAT).length) return alert('กลุ่มสาระนี้ยังไม่มีรายชื่อค่ะ');
+  if(!confirm('ล้างรายชื่อคณะกรรมการกลางของ “'+CN_CAT+'” ทั้งหมด?\nทำแล้วย้อนกลับไม่ได้')) return;
+  try{
+    const r=await api('clearStaffGroup',{scope:SCOPE, unit:CENTRAL_UNIT, duty:CN_CAT});
+    window.__STAFF=(window.__STAFF||[]).filter(x=>!(String(x.unit||'')===CENTRAL_UNIT && String(x.duty||'')===CN_CAT));
+    cnFill(); cnDraw();
+    alert('ล้างแล้ว '+((r&&r.removed)||0)+' รายชื่อ');
+  }catch(e){ alert(e.message); }
+}
+/** เทมเพลต Excel — เตรียมแถวให้ครบทุกกลุ่มสาระ ใช้นำเข้าที่ปุ่ม “นำเข้ารายชื่อจากไฟล์” ได้เลย */
+async function cnTemplate(){
+  const btn=event&&event.currentTarget;
+  const done=btn? btnBusy(btn,'กำลังสร้างไฟล์…') : ()=>{};
+  try{
+    const XL=await loadXlsx();
+    const cats=cnCats();
+    if(!cats.length) throw new Error('ยังไม่มีกลุ่มสาระในระบบ');
+    const LADDER=['ที่ปรึกษา','ประธานกรรมการ','รองประธานกรรมการ','กรรมการ','กรรมการ',
+                  'กรรมการและเลขานุการ','กรรมการและผู้ช่วยเลขานุการ'];
+    const aoa=[XL_HEAD];
+    cats.forEach(c=>LADDER.forEach(r=>aoa.push([CENTRAL_UNIT, c, '', '', '', '', r])));
+    const ws=XL.utils.aoa_to_sheet(aoa);
+    ws['!cols']=[{wch:22},{wch:36},{wch:10},{wch:26},{wch:26},{wch:28},{wch:24}];
+    ws['!freeze']={xSplit:0,ySplit:1};
+    const tips=[['วิธีกรอกเทมเพลตคณะกรรมการกลางรายกลุ่มสาระ'],[''],
+      ['1. กรอกเฉพาะช่อง คำนำหน้า · ชื่อ-สกุล · ตำแหน่ง · หน่วยงาน'],
+      ['2. ห้ามแก้สองคอลัมน์แรก (ชุด = คณะกรรมการกลาง · คณะ = ชื่อกลุ่มสาระ) ระบบใช้จับคู่คณะ'],
+      ['3. แต่ละกลุ่มสาระเตรียมแถวไว้ให้ 7 บรรทัด เพิ่มหรือลบแถวได้ตามจริง'],
+      ['   ถ้าเพิ่มแถว ให้คัดลอกค่าในสองคอลัมน์แรกลงมาให้ตรงกับกลุ่มสาระเดิม'],
+      ['4. แถวที่ไม่ได้กรอกชื่อ ระบบจะข้ามให้เอง ไม่ต้องลบทิ้ง'],
+      ['5. ลำดับในคณะ เรียงตามลำดับแถวในไฟล์'],
+      ['6. บันทึกเป็น .xlsx แล้วกลับมากดปุ่ม "นำเข้ารายชื่อจากไฟล์" ที่หน้านี้'],[''],
+      ['บทบาทในคณะ ที่ระบบรองรับ'], ...ROLE_OPTS.map(r=>[r])];
+    const wb=XL.utils.book_new();
+    XL.utils.book_append_sheet(wb, ws, 'รายชื่อ');
+    XL.utils.book_append_sheet(wb, XL.utils.aoa_to_sheet(tips), 'คำแนะนำ');
+    const who=(SCOPE==='ALL'? 'เขต' : groupName(SCOPE)).replace(/[\\/:*?"<>|]/g,'');
+    XL.writeFile(wb, 'เทมเพลตคณะกรรมการกลางกลุ่มสาระ '+who+'.xlsx');
+    toast('✓ ดาวน์โหลดเทมเพลตแล้ว — '+cats.length+' กลุ่มสาระ');
+  }catch(e){ alert(e.message||e); }
+  done();
+}
+/** บัญชีรายชื่อคณะกรรมการกลางทุกกลุ่มสาระ สำหรับพิมพ์แนบคำสั่ง */
+function cnPrint(){
+  const box=$('#cnPrintArea'); if(!box) return;
+  const cats=cnCats().filter(c=>cnRows(c).length);
+  if(!cats.length) return alert('ยังไม่มีรายชื่อคณะกรรมการกลาง จึงยังพิมพ์ไม่ได้ค่ะ');
+  const who=(SCOPE==='ALL'? districtName() : groupName(SCOPE));
+  const tot=cats.reduce((a,c)=>a+cnRows(c).length,0);
+  let h=`<div class="row noprint" style="margin:12px 0 10px">
+      <b>ตัวอย่างบัญชีรายชื่อคณะกรรมการกลางก่อนพิมพ์</b><span class="sp" style="flex:1"></span>
+      <button class="btn d" onclick="window.print()">🖨️ พิมพ์ / บันทึก PDF</button>
+      <button class="btn g" onclick="document.getElementById('cnPrintArea').innerHTML=''">ปิด</button></div>
+    <div class="sheetdoc">
+      <div class="dochd"><img class="dlogo" src="logo-mark74.webp" alt="" onerror="this.remove()">
+        <div class="dt"><b>${eventName()}</b><br>${qq(who)}<br>${prtDateLine()}</div>
+        <div class="dtag">คณะกรรมการกลาง</div></div>
+      <div class="dline"><b>บัญชีรายชื่อคณะกรรมการกลาง</b> แยกตามกลุ่มสาระการเรียนรู้</div>
+      <div class="dsub"><span>${cats.length} กลุ่มสาระ · รวม ${tot} คน</span>
+        <span>พิมพ์เมื่อ ${thDateLong(todayBE())}</span></div>`;
+  cats.forEach((c,gi)=>{
+    const r=cnRows(c);
+    h+=`<div class="dline" style="margin-top:16px;page-break-inside:avoid">
+        ${gi+1}. <b>${qq(c)}</b> <span class="tiny">· ${r.length} คน</span></div>
+      <table class="sm" style="margin-top:4px;width:100%"><thead><tr>
+        <th style="width:34px">ที่</th><th>ชื่อ-สกุล</th><th>ตำแหน่ง</th>
+        <th>หน่วยงาน</th><th style="width:170px">บทบาทในคณะ</th></tr></thead><tbody>`+
+      r.map((x,i)=>`<tr><td class="num">${i+1}</td>
+        <td>${qq((x.prefix||'')+(x.name||''))}</td><td>${qq(x.position||'')}</td>
+        <td>${qq(cleanName(x.org||''))}</td><td>${qq(x.role||'กรรมการ')}</td></tr>`).join('')+
+      `</tbody></table>`;
+  });
+  h+=`<div class="dfoot" style="page-break-inside:avoid">
+      ขอรับรองว่ารายชื่อคณะกรรมการกลางข้างต้นถูกต้อง
+      <div class="sign"><div><div class="ln"></div>${PRT_DOTS}<br>
+        <b>${SCOPE==='ALL'? 'ผู้อำนวยการสำนักงานเขตพื้นที่การศึกษา' : 'ประธานกลุ่มโรงเรียน'}</b></div></div></div>
+    </div>`;
+  box.innerHTML=h;
+  box.scrollIntoView({behavior:'smooth',block:'start'});
 }
 
 /* ============================ คำสั่งแต่งตั้งคณะกรรมการ ============================ */
@@ -9047,7 +9302,7 @@ function renderPage(p){
   ({home:renderHome, acts:renderActs, schools:renderSchools, groups:renderGroups, dash:renderDash,
     actedit:renderActEdit, entries:renderEntries, score:renderScore, publish:renderPubBrowse,
     promote:renderPromote, print:renderPrint, setup:renderSetup, results:renderResults, medals:renderMedals,
-    sched:renderSched, news:renderNews, docs:renderDocs, site:renderSite,
+    sched:renderSched, news:renderNews, docs:renderDocs, site:renderSite, central:renderCentral,
     newsmgr:renderNewsMgr, cert:renderCert, certadm:renderCertAdm, cards:renderCards, staff:renderStaff, order:renderOrder,
     judges:renderJudges, perm:renderPerm, season:renderSeason, backup:renderBackup, admins:renderAdmins,
     apply:renderApply, judgeapp:renderJudgeApp,
