@@ -13504,7 +13504,7 @@ function scrDash(){
   const box=$('#scrDash'); if(!box||!SCR) return;
   const d=scrCalc();
   const cards=[
-    ['รายการที่ส่งแข่งขัน', d.nAct, d.nTeam+' ทีม · นักเรียน '+d.nStu+' คน'],
+    ['รายการที่ส่งแข่งขัน', d.nAct, 'นักเรียน '+d.nStu+' คน'],
     ['ประกาศผลแล้ว', d.gRes.length, 'จาก '+d.nAct+' รายการที่ส่ง'],
     ['เหรียญรางวัล', d.g+d.s+d.b, 'ทอง '+d.g+' · เงิน '+d.s+' · ทองแดง '+d.b],
     ['ตัวแทนไปแข่งระดับเขต', d.repActs.length, d.repActs.length? 'รายการ' : 'ยังไม่มีรายการที่ได้เป็นตัวแทน']
@@ -13522,6 +13522,21 @@ function scrBuild(){
     .sort((x,y)=>String(x.category||'').localeCompare(String(y.category||''),'th')
       || String(x.act_code||x.act_id).localeCompare(String(y.act_code||y.act_id),'th',{numeric:true}));
 
+  /* จัดกลุ่มรายการตามกลุ่มสาระ และสรุปตัวเลขของแต่ละกลุ่มสาระ */
+  const byCat={}, catSum={};
+  acts.forEach(a=>{
+    const cn=a.category||'อื่น ๆ';
+    (byCat[cn]=byCat[cn]||[]).push(a);
+    const v=catSum[cn]=catSum[cn]||{n:0,pub:0,g:0,s:0,b:0,w1:0,rep:0};
+    v.n++;
+    const r=d.byAct[String(a.act_id)];
+    if(r){ v.pub++;
+      if(r.medal==='ทอง') v.g++; else if(r.medal==='เงิน') v.s++; else if(r.medal==='ทองแดง') v.b++;
+      if(Number(r.rank)===1) v.w1++; }
+    if(d.repSet.has(String(a.act_id))) v.rep++;
+  });
+  const cats=Object.keys(byCat).sort((x,y)=>x.localeCompare(y,'th'));
+
   let h=`<div class="row noprint" style="margin:4px 0 10px">
       <b>รายงานผลการแข่งขันของโรงเรียน</b><span class="sp" style="flex:1"></span>
       <button class="btn d" onclick="printPanel('scrSheet')">🖨️ พิมพ์ / บันทึก PDF</button></div>
@@ -13535,37 +13550,60 @@ function scrBuild(){
 
       <div class="dline" style="margin-top:16px">1. <b>สรุปภาพรวมของโรงเรียน</b></div>
       <table class="sm" style="margin-top:4px;width:100%"><tbody>
-        <tr><td style="width:42%">รายการที่ส่งเข้าแข่งขัน</td><td><b>${d.nAct}</b> รายการ · ${d.nTeam} ทีม</td></tr>
+        <tr><td style="width:42%">รายการที่ส่งเข้าแข่งขัน</td><td><b>${d.nAct}</b> รายการ</td></tr>
         <tr><td>นักเรียนผู้เข้าแข่งขัน</td><td><b>${d.nStu}</b> คน</td></tr>
-        <tr><td>ครูผู้ฝึกสอน</td><td><b>${d.nCoach}</b> คน</td></tr>
         <tr><td>รายการที่ประกาศผลแล้ว</td><td><b>${d.gRes.length}</b> รายการ · ยังไม่ประกาศผล ${Math.max(0,d.nAct-d.gRes.length)} รายการ</td></tr>
         <tr><td>ผลรางวัล</td><td>เหรียญทอง <b>${d.g}</b> · เหรียญเงิน <b>${d.s}</b> · เหรียญทองแดง <b>${d.b}</b></td></tr>
         <tr><td>อันดับที่ได้รับ</td><td>ชนะเลิศ <b>${d.w1}</b> · รองชนะเลิศอันดับที่ 1 <b>${d.w2}</b> · รองชนะเลิศอันดับที่ 2 <b>${d.w3}</b></td></tr>
         <tr><td>ได้เป็นตัวแทนกลุ่มไปแข่งระดับเขต</td><td><b>${d.repActs.length}</b> รายการ</td></tr>
       </tbody></table>
 
-      <div class="dline" style="margin-top:16px">2. <b>ผลการแข่งขันรายรายการ</b>
-        <span class="tiny">· รอบคัดเลือกระดับกลุ่มโรงเรียน · ${acts.length} รายการ</span></div>
+      <div class="dline" style="margin-top:16px">2. <b>สรุปตามกลุ่มสาระการเรียนรู้</b>
+        <span class="tiny">· ${cats.length} กลุ่มสาระ</span></div>
       <table class="sm" style="margin-top:4px;width:100%"><thead><tr>
-        <th style="width:34px">ที่</th><th>รายการแข่งขัน</th><th style="width:84px">ระดับชั้น</th>
-        <th style="width:58px">คะแนน</th><th style="width:62px">เหรียญ</th>
-        <th style="width:140px">อันดับ</th><th style="width:74px">ตัวแทนเขต</th></tr></thead><tbody>
-      ${acts.map((a,i)=>{ const r=d.byAct[String(a.act_id)];
-        return `<tr><td class="num">${i+1}</td>
-          <td>${qq(a.act_name||a.act_id)}<div class="tiny">${qq(a.category||'')}</div></td>
-          <td>${qq(a.level||'')}</td>
-          <td class="num">${r? (r.total||'') : ''}</td>
-          <td class="num">${r? qq(r.medal||'—') : ''}</td>
-          <td>${r? rankWord(r.rank) : '<span class="tiny">ยังไม่ประกาศผล</span>'}</td>
-          <td class="num">${d.repSet.has(String(a.act_id))? '✓' : ''}</td></tr>`;
-        }).join('') || '<tr><td colspan="7" class="num">ยังไม่ได้ส่งทีมเข้าแข่งขัน</td></tr>'}
-      </tbody></table>
+        <th style="width:34px">ที่</th><th>กลุ่มสาระการเรียนรู้</th>
+        <th style="width:62px">ส่งแข่ง</th><th style="width:72px">ประกาศผล</th>
+        <th style="width:46px">ทอง</th><th style="width:46px">เงิน</th><th style="width:58px">ทองแดง</th>
+        <th style="width:60px">ชนะเลิศ</th><th style="width:70px">ตัวแทนเขต</th></tr></thead><tbody>
+      ${cats.map((cn,i)=>{ const v=catSum[cn];
+        return `<tr><td class="num">${i+1}</td><td>${qq(cn)}</td>
+          <td class="num">${v.n}</td><td class="num">${v.pub}</td>
+          <td class="num">${v.g}</td><td class="num">${v.s}</td><td class="num">${v.b}</td>
+          <td class="num">${v.w1}</td><td class="num">${v.rep}</td></tr>`; }).join('')
+        || '<tr><td colspan="9" class="num">ยังไม่ได้ส่งทีมเข้าแข่งขัน</td></tr>'}
+      </tbody>
+      ${cats.length? `<tfoot><tr><th></th><th>รวมทุกกลุ่มสาระ</th>
+        <th class="num">${d.nAct}</th><th class="num">${d.gRes.length}</th>
+        <th class="num">${d.g}</th><th class="num">${d.s}</th><th class="num">${d.b}</th>
+        <th class="num">${d.w1}</th><th class="num">${d.repActs.length}</th></tr></tfoot>`:''}
+      </table>
+
+      <div class="dline" style="margin-top:16px">3. <b>ผลการแข่งขันรายรายการ</b>
+        <span class="tiny">· รอบคัดเลือกระดับกลุ่มโรงเรียน · แยกตามกลุ่มสาระ · ${acts.length} รายการ</span></div>
+      ${cats.length? cats.map((cn,ci)=>{
+        const list=byCat[cn];
+        return `<div class="dline" style="margin-top:12px;page-break-inside:avoid">
+            3.${ci+1} ${qq(cn)} <span class="tiny">· ${list.length} รายการ</span></div>
+          <table class="sm" style="margin-top:3px;width:100%"><thead><tr>
+            <th style="width:34px">ที่</th><th>รายการแข่งขัน</th><th style="width:84px">ระดับชั้น</th>
+            <th style="width:58px">คะแนน</th><th style="width:62px">เหรียญ</th>
+            <th style="width:140px">อันดับ</th><th style="width:74px">ตัวแทนเขต</th></tr></thead><tbody>
+          ${list.map((a,i)=>{ const r=d.byAct[String(a.act_id)];
+            return `<tr><td class="num">${i+1}</td>
+              <td>${qq(a.act_name||a.act_id)}</td>
+              <td>${qq(a.level||'')}</td>
+              <td class="num">${r? (r.total||'') : ''}</td>
+              <td class="num">${r? qq(r.medal||'—') : ''}</td>
+              <td>${r? rankWord(r.rank) : '<span class="tiny">ยังไม่ประกาศผล</span>'}</td>
+              <td class="num">${d.repSet.has(String(a.act_id))? '✓' : ''}</td></tr>`; }).join('')}
+          </tbody></table>`; }).join('')
+        : '<div class="tiny" style="margin:4px 0">— ยังไม่ได้ส่งทีมเข้าแข่งขัน —</div>'}
       <div class="tiny" style="margin-top:6px">เกณฑ์ระดับเหรียญ · ร้อยละ ${c.medal_gold||80}–100 เหรียญทอง
         · ร้อยละ ${c.medal_silver||70} ถึงต่ำกว่า ${c.medal_gold||80} เหรียญเงิน
         · ร้อยละ ${c.medal_bronze||60} ถึงต่ำกว่า ${c.medal_silver||70} เหรียญทองแดง
         · ต่ำกว่าร้อยละ ${c.medal_bronze||60} เกียรติบัตรเข้าร่วมการแข่งขัน</div>
 
-      <div class="dline" style="margin-top:16px">3. <b>รายการที่ได้เป็นตัวแทนกลุ่มโรงเรียนไปแข่งขันระดับเขตพื้นที่การศึกษา</b>
+      <div class="dline" style="margin-top:16px">4. <b>รายการที่ได้เป็นตัวแทนกลุ่มโรงเรียนไปแข่งขันระดับเขตพื้นที่การศึกษา</b>
         <span class="tiny">· ${d.repActs.length} รายการ</span></div>`;
 
   if(!d.repActs.length){
