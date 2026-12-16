@@ -2625,7 +2625,8 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
         <button class="btn sm" onclick="go('staff')">👥 2. รายชื่อกรรมการ</button>
       </div>
 
-      <div class="grid g4" id="stStat" style="margin-bottom:14px"></div>
+      <!-- ตัดการ์ดสรุปออกจากหน้านี้แล้ว — เข้ามาเห็นบัญชีรายชื่อได้เลย
+           ยอดรวมยังบอกไว้ที่มุมขวาของหัวตาราง -->
 
       <div class="card" style="margin-bottom:14px"><div class="cb">
         <div class="row">
@@ -8241,10 +8242,10 @@ function drawStaff(){
     return (Number(a.seq)||0)-(Number(b.seq)||0);
   });
   const people=new Set(all.map(x=>String((x.prefix||'')+x.name).trim()));
-  $('#stStat').innerHTML=[['รายชื่อทั้งหมด',all.length,'รายการ'],['จำนวนบุคคล',people.size,'คน'],
-    ['คณะที่ตั้งไว้',((ORDER&&ORDER.committees)||[]).length,'คณะ'],['แสดงอยู่',rows.length,'รายการ']]
-    .map(([l,v,u])=>`<div class="stat"><div class="l">${l}</div><div class="v">${Number(v).toLocaleString()}</div><div class="s">${u}</div></div>`).join('');
-  $('#stCount').innerHTML='แสดง <b>'+rows.length+'</b> รายการ';
+  /* ยอดรวมย่อ ๆ แทนการ์ดสรุป 4 ใบที่ตัดออกไป */
+  $('#stCount').innerHTML='แสดง <b>'+rows.length+'</b> รายการ'+
+    (all.length!==rows.length? ' จากทั้งหมด '+all.length+' รายการ' : '')+
+    ' · '+people.size+' คน · '+((ORDER&&ORDER.committees)||[]).length+' คณะ';
   $('#stTblTitle').textContent = (STAFF_DUTY==='*'||!STAFF_DUTY)? 'บัญชีรายชื่อ · '+unitLabel(STAFF_UNIT)
     : 'บัญชีรายชื่อ · '+STAFF_DUTY;
 
