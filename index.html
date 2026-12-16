@@ -457,6 +457,18 @@ body[data-view="admin"] .utilbar{display:none}
 .idc .role{position:absolute;left:50%;transform:translateX(-50%);bottom:11mm;background:var(--pri);color:#fff;
   font-size:14.8px;font-weight:600;padding:4px 15px;border-radius:999px;white-space:nowrap}
 .idc .no{position:absolute;left:0;right:0;bottom:4mm;text-align:center;font-size:12.8px;color:#5A4E45}
+/* มุมมอง “ทั้งทีม” — แยกบล็อกตามกิจกรรม นักเรียนซ้าย ครูผู้ฝึกสอนขวา */
+.tmblk{border:1px solid var(--line);border-radius:12px;margin:0 11px 12px;overflow:hidden}
+#cdList .tmblk:first-child{margin-top:12px}
+.tmhd{display:flex;gap:7px;align-items:center;flex-wrap:wrap;background:var(--line-2);padding:9px 12px;font-size:14.3px}
+.tmcols{display:grid;grid-template-columns:1fr 1fr}
+.tmcol{padding:2px 10px 8px;min-width:0}
+.tmcol+.tmcol{border-left:1px solid var(--line)}
+.tmct{font-size:12.8px;font-weight:700;color:var(--ink-3);margin:9px 0 2px}
+.tmcol .cardrow{padding:7px 2px}
+.tmcol .cardrow:last-child{border-bottom:0}
+@media(max-width:780px){.tmcols{grid-template-columns:1fr}
+  .tmcol+.tmcol{border-left:0;border-top:1px solid var(--line)}}
 .cardrow{display:flex;gap:10px;align-items:center;padding:8px 11px;border-bottom:1px solid var(--line-2)}
 .cardrow .pv{width:42px;height:54px;border-radius:6px;object-fit:cover;border:1px solid var(--line);background:#F2ECE6}
 .cardrow .pv.none{display:grid;place-items:center;font-size:17.3px;color:#B7A99C}
@@ -5800,7 +5812,7 @@ function renderCardList(){
       (pickAct? ' <span class="hint">(ทั้งหมด '+r.total+' คน)</span>':'');
     $('#cd_school').style.display=
       (isTeamKind(CURCARD) && !(ME&&ME.role==='school'))?'':'none';
-    $('#cdList').innerHTML = items.length? items.map((x,i)=>`<div class="cardrow">
+    $('#cdList').innerHTML = items.length? (CURCARD==='team'? cardTeamHTML(items) : items.map((x,i)=>`<div class="cardrow">
         <input type="checkbox" ${CARDSEL[x.kind+'|'+x.id]?'checked':''} onchange="cdSel('${x.kind}','${x.id}',this.checked)">
         ${x.photo_url? `<img class="pv" src="${imgSrc(x.photo_url)}">` : '<div class="pv none">👤</div>'}
         <div style="flex:1;min-width:0"><b>${qq(x.name)}</b>${
@@ -5808,10 +5820,44 @@ function renderCardList(){
           String(x.round||'')==='DISTRICT'? ' <span class="pill i">ตัวแทนกลุ่ม · รอบระดับเขต</span>':''}
           <div class="hint" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${qq(x.detail||'')}${x.org? ' · '+cleanTxt(x.org):''}</div></div>
         <button class="btn g sm" onclick="uploadPhoto(${i})">${x.photo_url?'เปลี่ยนรูป':'📷 อัปโหลดรูป'}</button>
-      </div>`).join('')
+      </div>`).join(''))
       : cardEmpty();
     cdDrawBar();
   });
+}
+/** มุมมองทั้งทีม — แต่ละกิจกรรม (ของแต่ละโรงเรียน) เป็นบล็อกเดียว
+    คอลัมน์ซ้ายนักเรียน คอลัมน์ขวาครูผู้ฝึกสอน พร้อมป้ายบอกว่ารูปครบหรือยัง */
+function cardTeamHTML(items){
+  const isSch=!!(ME&&ME.role==='school');
+  const g={}, ord=[];
+  items.forEach((x,i)=>{
+    const k=String(x.act_id||'')+'|'+String(x.school_smis||'')+'|'+String(x.round||'');
+    if(!g[k]){ g[k]={act:x.detail||'', lv:x.act_level||'', org:x.org||'', round:x.round||'', stu:[], coa:[] }; ord.push(k); }
+    (x.kind==='coach'? g[k].coa : g[k].stu).push(i);
+  });
+  const row=i=>{ const x=items[i];
+    return `<div class="cardrow">
+      <input type="checkbox" ${CARDSEL[x.kind+'|'+x.id]?'checked':''} onchange="cdSel('${x.kind}','${x.id}',this.checked)">
+      ${x.photo_url? `<img class="pv" src="${imgSrc(x.photo_url)}">` : '<div class="pv none">👤</div>'}
+      <div style="flex:1;min-width:0"><b>${qq(x.name)}</b>
+        <div class="hint" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${
+          qq(x.level|| (x.kind==='coach'?'ครูผู้ฝึกสอน':''))}</div></div>
+      <button class="btn g sm" onclick="uploadPhoto(${i})">${x.photo_url?'เปลี่ยนรูป':'📷 รูป'}</button>
+    </div>`; };
+  const col=(ttl,arr)=>`<div class="tmcol"><div class="tmct">${ttl} (${arr.length})</div>`+
+    (arr.length? arr.map(row).join('')
+               : '<div class="hint" style="padding:9px 2px">— ยังไม่มีรายชื่อ —</div>')+'</div>';
+  return ord.map(k=>{
+    const b=g[k], all=b.stu.concat(b.coa);
+    const done=all.filter(i=>items[i].photo_url).length, ok=(done===all.length);
+    return `<div class="tmblk">
+      <div class="tmhd"><b>${qq(b.act)}</b>${b.lv? ' <span class="hint">'+qq(b.lv)+'</span>':''}${
+        (!isSch && b.org)? ' <span class="hint">· '+qq(cleanTxt(b.org))+'</span>':''}${
+        String(b.round||'')==='DISTRICT'? ' <span class="pill i">รอบระดับเขต</span>':''}
+        <span class="sp" style="flex:1"></span>
+        <span class="pill ${ok?'ok':'w'}">${ok?'รูปครบ':'มีรูป'} ${done}/${all.length}</span></div>
+      <div class="tmcols">${col('นักเรียน',b.stu)}${col('ครูผู้ฝึกสอน',b.coa)}</div></div>`;
+  }).join('');
 }
 /** อธิบายให้ชัดว่าทำไมยังไม่มีปุ่มอัปโหลดรูป และต้องไปเพิ่มรายชื่อที่ไหนก่อน */
 function cardEmpty(){
