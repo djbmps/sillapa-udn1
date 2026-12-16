@@ -6089,7 +6089,8 @@ function jgRole(v){
 }
 /** อ่านตารางจากไฟล์ → แถวที่พร้อมส่งเข้าเซิร์ฟเวอร์ */
 function jgRows(aoa){
-  const want={cat:'กลุ่มสาระ',act:'รหัสรายการ',name:'ชื่อ-สกุล',prefix:'คำนำหน้า',
+  const want={cat:'กลุ่มสาระ',act:'รหัสรายการ',aname:'รายการแข่งขัน',lv:'ระดับชั้น',
+    name:'ชื่อ-สกุล',prefix:'คำนำหน้า',
     pos:'ตำแหน่ง',org:'หน่วยงาน',role:'บทบาท',phone:'เบอร์',mail:'อีเมล'};
   let hi=-1, col={};
   for(let i=0;i<Math.min(aoa.length,15);i++){
@@ -6102,10 +6103,13 @@ function jgRows(aoa){
   }
   if(hi<0) throw new Error('ไม่พบหัวตาราง — ต้องมีคอลัมน์ “ชื่อ-สกุล” กรุณาใช้ไฟล์เทมเพลตของระบบ');
   if(col.name===undefined) throw new Error('ไม่พบคอลัมน์ “ชื่อ-สกุล”');
-  const out=[]; let cat='';
+  const out=[]; let cat='', an='', lv='';
   for(let i=hi+1;i<aoa.length;i++){
     const r=(aoa[i]||[]).map(x=>String(x==null?'':x).trim());
     if(col.cat!==undefined && r[col.cat]) cat=r[col.cat];
+    /* เทมเพลตเว้นชื่อรายการในแถวถัด ๆ ไปได้ จึงจำค่าล่าสุดไว้ใช้ต่อ */
+    if(col.aname!==undefined && r[col.aname]) an=r[col.aname];
+    if(col.lv!==undefined && r[col.lv]) lv=r[col.lv];
     let full=r[col.name]||'';
     if(!full) continue;
     let prefix = col.prefix!==undefined? (r[col.prefix]||'') : '';
@@ -6117,9 +6121,29 @@ function jgRows(aoa){
       role: jgRole(col.role!==undefined? r[col.role] : ''),
       phone: col.phone!==undefined? (r[col.phone]||'') : '',
       email: col.mail!==undefined? (r[col.mail]||'') : '',
-      category: cat });
+      act_name:an, act_level:lv, category: cat });
   }
   return out;
+}
+/** หารหัสรายการให้แน่ใจก่อนส่งเข้าระบบ — ถ้ารหัสถูกแก้หรือหาย ใช้ชื่อรายการ + ระดับชั้นแทน
+    เพื่อให้ไฟล์เทมเพลตมอบหมายกรรมการเข้ารายการนั้นได้เองทุกแถว ไม่ต้องมาเลือกมอบหมายซ้ำ */
+function jgFixActs(rows){
+  const byId={}, byName={};
+  (DB.activities||[]).forEach(a=>{
+    byId[String(a.act_id)]=a;
+    byName[String(a.act_name||'').replace(/\s+/g,'')+'|'+String(a.level||'').replace(/\s+/g,'')]=String(a.act_id);
+    byName[String(a.act_name||'').replace(/\s+/g,'')+'|']=byName[String(a.act_name||'').replace(/\s+/g,'')+'|']||String(a.act_id);
+  });
+  let fixed=0;
+  rows.forEach(x=>{
+    const id=String(x.act_id||'').trim();
+    if(id && byId[id]){ x.act_id=id; return; }
+    const nm=String(x.act_name||'').replace(/\s+/g,'');
+    if(!nm) return;
+    const hit = byName[nm+'|'+String(x.act_level||'').replace(/\s+/g,'')] || byName[nm+'|'];
+    if(hit){ x.act_id=hit; fixed++; }
+  });
+  return fixed;
 }
 async function jgPickFile(input){
   const f=input.files&&input.files[0]; if(!f) return;
@@ -6130,8 +6154,10 @@ async function jgPickFile(input){
     const wb=XL.read(await f.arrayBuffer(),{type:'array'});
     const sh=wb.Sheets['รายชื่อกรรมการ']||wb.Sheets[wb.SheetNames[0]];
     JG_FILE=jgRows(XL.utils.sheet_to_json(sh,{header:1,blankrows:false,defval:''}));
+    const fixed=jgFixActs(JG_FILE);
     const withAct=JG_FILE.filter(x=>x.act_id).length;
-    if(msg) msg.innerHTML=qq(f.name)+' · พบ <b>'+JG_FILE.length+'</b> รายชื่อ · มอบหมายเข้ารายการ '+withAct+' แถว';
+    if(msg) msg.innerHTML=qq(f.name)+' · พบ <b>'+JG_FILE.length+'</b> รายชื่อ · มอบหมายเข้ารายการ '+withAct+' แถว'+
+      (fixed? ' <span class="hint">(เทียบจากชื่อรายการให้ '+fixed+' แถว)</span>' : '');
     jgPreview();
   }catch(e){ JG_FILE=[]; if(msg) msg.textContent=''; alert(e.message||e); jgPreview(); }
 }
@@ -6140,9 +6166,12 @@ function jgPreview(){
   if(!JG_FILE.length){ box.innerHTML=''; return; }
   const A={}; (DB.activities||[]).forEach(a=>A[a.act_id]=a);
   const bad=[...new Set(JG_FILE.filter(x=>x.act_id && !A[x.act_id]).map(x=>x.act_id))];
-  box.innerHTML='<div class="note '+(bad.length?'w':'g')+'"><span>'+(bad.length?'⚠️':'✅')+'</span><div>'+
-    'จะนำเข้า <b>'+JG_FILE.length+'</b> รายชื่อ · ผูกกับรายการแข่งขัน '+
-    JG_FILE.filter(x=>x.act_id && A[x.act_id]).length+' แถว'+
+  const okN=JG_FILE.filter(x=>x.act_id && A[x.act_id]).length;
+  const noAct=JG_FILE.length-okN;
+  box.innerHTML='<div class="note '+((bad.length||noAct)?'w':'g')+'"><span>'+((bad.length||noAct)?'⚠️':'✅')+'</span><div>'+
+    'จะนำเข้า <b>'+JG_FILE.length+'</b> รายชื่อ และ<b>มอบหมายเข้ารายการแข่งขันให้อัตโนมัติ '+okN+' แถว</b>'+
+    ' <span class="hint">— ไม่ต้องไปเลือกมอบหมายซ้ำอีก</span>'+
+    (noAct? '<div class="hint" style="margin-top:6px">อีก '+noAct+' แถวยังไม่ระบุรายการแข่งขัน จะเก็บเข้ารายชื่อกรรมการอย่างเดียว</div>':'')+
     (bad.length? '<div class="hint" style="margin-top:6px">รหัสรายการที่ไม่พบในระบบ (จะข้ามการมอบหมายให้): '+qq(bad.join(', '))+'</div>':'')+
     '</div></div>'+
     '<div class="cb" style="padding:0;overflow:auto;max-height:34vh;margin-top:10px"><table>'+
@@ -6158,7 +6187,8 @@ function openJudgeImport(){
   openModal('นำเข้ารายชื่อคณะกรรมการตัดสิน',
     `<div class="card" style="margin-bottom:12px"><div class="cb">
        <b style="display:block;margin-bottom:4px">ขั้นที่ 1 · ดาวน์โหลดเทมเพลต แล้วกรอกชื่อใน Excel</b>
-       <div class="hint" style="margin-bottom:9px">เทมเพลตมีรายการแข่งขันครบทุกรายการ พร้อมช่องกรรมการ 5 ที่นั่งต่อรายการ</div>
+       <div class="hint" style="margin-bottom:9px">เทมเพลตมีรายการแข่งขันครบทุกรายการ พร้อมช่องกรรมการทุกที่นั่ง ·
+         <b>นำเข้าแล้วระบบมอบหมายกรรมการเข้ารายการนั้นให้เลย ไม่ต้องมาเลือกมอบหมายอีก</b></div>
        <div class="row">
          <button type="button" class="btn g sm" onclick="judgeTemplate()">⬇ ดาวน์โหลดเทมเพลต Excel</button>
          <button type="button" class="btn g sm" onclick="document.getElementById('jg_file').click()">📤 นำเข้าไฟล์รายชื่อ</button>
@@ -6170,7 +6200,8 @@ function openJudgeImport(){
       if(!JG_FILE.length) throw new Error('ยังไม่ได้เลือกไฟล์รายชื่อ');
       const r=await api('importJudgesBulk',{scope:SCOPE, rows:JG_FILE});
       JG_FILE=[]; renderJudges();
-      alert('นำเข้าแล้ว\nรายชื่อใหม่เข้าทำเนียบ '+r.judges+' ท่าน\nมอบหมายเข้ารายการแข่งขัน '+r.assigned+' รายการ'+
+      try{ loadJudgeOv(1); }catch(e){}
+      alert('นำเข้าแล้ว\nรายชื่อกรรมการใหม่ '+r.judges+' ท่าน\nมอบหมายเข้ารายการแข่งขันให้อัตโนมัติ '+r.assigned+' รายการ'+
         (r.skipped? '\nข้าม '+r.skipped+' แถวที่ไม่มีชื่อ':'')+
         ((r.badAct&&r.badAct.length)? '\nรหัสรายการที่ไม่พบ: '+r.badAct.join(', ') : ''));
     }, 'นำเข้ารายชื่อ');
