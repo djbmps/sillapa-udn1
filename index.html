@@ -1127,6 +1127,7 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
       <div class="ng" data-sec="doc"><span class="ngh" onclick="togSec(this)">พิมพ์เอกสาร &amp; เกียรติบัตร<i class="cv">▾</i></span><div class="ngb">
         <!-- เอกสารการแข่งขันเป็นงานของกลุ่มโรงเรียน/เขต — โรงเรียนไม่ต้องพิมพ์เอง -->
         <button class="nv" data-p="print" data-role="district_admin,group_admin" data-perm="print"><i>🖨️</i>พิมพ์เอกสารการแข่งขัน</button>
+        <button class="nv" data-p="screport" data-role="school"><i>📊</i>รายงานผลของโรงเรียน</button>
         <button class="nv" data-p="cert" data-role="school"><i>🎖️</i>ดาวน์โหลดเกียรติบัตร</button>
         <button class="nv" data-p="certadm" data-role="district_admin,group_admin" data-perm="certadm"><i>🎖️</i>ระบบเกียรติบัตร</button>
       </div></div>
@@ -1538,6 +1539,16 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
             <span class="sp"></span><span class="hint" id="rpInfo"></span></div>
         </div></div>
       <div id="rpArea" class="printarea"></div>
+    </section>
+
+    <!-- ---------- รายงานผลของโรงเรียน (บัญชีโรงเรียน) ---------- -->
+    <section class="page" id="p-screport">
+      <div class="hd"><div><h2>รายงานผลของโรงเรียน</h2><p id="scrSub"></p></div><span class="sp"></span>
+        <button class="btn g sm" onclick="scrLoad(1)">🔄 โหลดข้อมูลใหม่</button>
+        <button class="btn d sm" onclick="printPanel('scrSheet')">🖨️ พิมพ์ / บันทึก PDF</button></div>
+
+      <div class="grid g4" id="scrDash" style="margin-bottom:14px"></div>
+      <div id="scrArea" class="printarea"></div>
     </section>
 
     <!-- ---------- โอนตัวแทน ---------- -->
@@ -4524,7 +4535,7 @@ function canDo(key){ return !!(ME && (ME.own || (ME.perm||[]).indexOf(key)>=0));
 const PERM_LABEL={actedit:'จัดการรายการ & เกณฑ์',entries:'ลงทะเบียนแข่งขัน',score:'บันทึกคะแนนผลการแข่งขัน',
   publish:'ประกาศผล',promote:'โอนตัวแทนเข้าเขต',judges:'คณะกรรมการตัดสิน',
   certadm:'ระบบเกียรติบัตร & คณะกรรมการดำเนินงาน',cards:'บัตรประจำตัว',newsmgr:'ประชาสัมพันธ์',
-  central:'คณะกรรมการกลางกลุ่มสาระ',
+  central:'คณะกรรมการกลางกลุ่มสาระ',screport:'รายงานผลของโรงเรียน',
   site:'หน้าเว็บ & แบนเนอร์',print:'พิมพ์เอกสาร',perm:'เปิด-ปิดสิทธิ์การพิมพ์',
   sched:'ตารางแข่งขัน & สนามแข่งขัน'};
 const PERM_PRESET={
@@ -4560,7 +4571,7 @@ const PUBLIC_PAGES=[['home','หน้าแรก'],['acts','รายการ
 
 /** หน้าหลังบ้าน — ต้องเข้าสู่ระบบก่อนเสมอ ผู้ชมทั่วไปเปิดไม่ได้ */
 const ADMIN_PAGES=['dash','actedit','rulesmgr','entries','score','publish','promote','certadm','cards',
-  'judges','judgeapp','perm','season','backup','newsmgr','site','print','groups','admins','submgr','schedmgr','region','staff','order','central'];
+  'judges','judgeapp','perm','season','backup','newsmgr','site','print','groups','admins','submgr','schedmgr','region','staff','order','central','screport'];
 /** หน้าไหนต้องใช้สิทธิ์อะไร (ไม่อยู่ในนี้ = เปิดได้ทุกแอดมิน) */
 const PAGE_PERM={actedit:'actedit',rulesmgr:'actedit',entries:'entries',score:'score',publish:'publish',
   promote:'promote',judges:'judges',judgeapp:'judges',certadm:'certadm',cards:'cards',
@@ -9296,6 +9307,8 @@ function go(p){
   /* กันไม่ให้ผู้ที่ยังไม่เข้าสู่ระบบเปิดหน้าหลังบ้าน แม้จะพิมพ์ URL เข้ามาเอง */
   if(isAdminPage(p) && !ME){ p='home'; VIEW='public'; }   /* ลิงก์เก่าของหน้าหลังบ้าน → กลับหน้าแรก (ไม่เด้งหน้าเข้าสู่ระบบ) */
   if(p==='setup' && ME && ME.role!=='district_admin'){ p='dash'; }
+  /* รายงานผลของโรงเรียนเป็นของบัญชีโรงเรียน — ผู้ดูแลกลุ่ม/เขตใช้เมนู “รายงานผลการแข่งขัน” แทน */
+  if(p==='screport' && ME && ME.role!=='school'){ p='report'; }
   /* สมัครคณะกรรมการตัดสินมีที่เว็บระดับเขตที่เดียว — ถ้าเปิดจากเว็บกลุ่มให้พาไปเว็บเขตให้เลย
      (เดิมเด้งกลับหน้าแรกเงียบ ๆ ทำให้เหมือนเมนูนี้ใช้ไม่ได้) */
   if(p==='apply' && SCOPE!=='ALL'){
@@ -9418,6 +9431,7 @@ function renderPage(p){
     actedit:renderActEdit, entries:renderEntries, score:renderScore, publish:renderPubBrowse,
     promote:renderPromote, print:renderPrint, setup:renderSetup, results:renderResults, medals:renderMedals,
     sched:renderSched, news:renderNews, docs:renderDocs, site:renderSite, central:renderCentral,
+    screport:renderScReport,
     newsmgr:renderNewsMgr, cert:renderCert, certadm:renderCertAdm, cards:renderCards, staff:renderStaff, order:renderOrder,
     judges:renderJudges, perm:renderPerm, season:renderSeason, backup:renderBackup, admins:renderAdmins,
     apply:renderApply, judgeapp:renderJudgeApp,
@@ -13425,6 +13439,164 @@ async function buildReport(){
     box.innerHTML='';
     alert('สร้างรายงานไม่สำเร็จ — '+(e.message||e));
   }
+}
+/* ============================ รายงานผลของโรงเรียน (บัญชีโรงเรียน) ============================
+   รวมผลการแข่งขันของโรงเรียนตนเองในรอบคัดเลือกของกลุ่ม และรายการที่ได้เป็นตัวแทนไปแข่งระดับเขต
+   ใช้เส้นทางสาธารณะ (token:'') เพื่อดึงผลของรอบระดับเขตได้ด้วย                                */
+let SCR=null;
+/** ชื่อโรงเรียนของบัญชีที่เข้าสู่ระบบอยู่ */
+function scrMyName(){
+  const sc=(DB.schools||[]).find(x=>String(x.smis)===String((ME&&ME.scope)||''));
+  return cleanName((sc&&sc.school_name)||(ME&&ME.name)||'');
+}
+const scrKey=v=>String(v||'').replace(/\s+/g,'');
+function renderScReport(){
+  const sub=$('#scrSub');
+  if(sub) sub.textContent = scrMyName()+' · '+groupName(SCOPE);
+  scrLoad();
+}
+async function scrLoad(force){
+  const dash=$('#scrDash'), box=$('#scrArea');
+  if(!dash||!box) return;
+  if(SCR && !force){ scrDash(); scrBuild(); return; }
+  dash.innerHTML='';
+  box.innerHTML='<div class="note i" style="margin:12px 0"><span>⏳</span><div>กำลังรวบรวมผลการแข่งขันของโรงเรียน…</div></div>';
+  try{
+    const [mine, gRes, dRes, dEnt] = await Promise.all([
+      myEntries(!!force).catch(()=>[]),
+      api('publicResults',{group:entryRound(), token:'', fresh:force?'1':''}).catch(()=>({results:[]})),
+      api('publicResults',{group:'DISTRICT', token:'', fresh:force?'1':''}).catch(()=>({results:[]})),
+      api('publicEntries',{group:'DISTRICT', token:'', fresh:force?'1':''}).catch(()=>({rows:[]}))
+    ]);
+    SCR={mine:mine||[], gRes:(gRes.results||[]), dRes:(dRes.results||[]), dEnt:(dEnt.rows||[])};
+    scrDash(); scrBuild();
+  }catch(e){
+    box.innerHTML='<div class="note b" style="margin:12px 0"><span>!</span><div>โหลดข้อมูลไม่สำเร็จ — '+qq(e.message||e)+'</div></div>';
+  }
+}
+/** คัดเฉพาะข้อมูลของโรงเรียนตนเอง แล้วสรุปตัวเลขที่ใช้ทั้งแดชบอร์ดและตัวรายงาน */
+function scrCalc(){
+  const me=scrKey(scrMyName()), smis=String((ME&&ME.scope)||'');
+  const A={}; (actsOf()||[]).forEach(a=>A[a.act_id]=a);
+  const mine=(SCR.mine||[]);
+  /* ผลรอบคัดเลือกของกลุ่ม — จับคู่จากชื่อโรงเรียน (ในกลุ่มเดียวกันชื่อไม่ซ้ำ) */
+  const gRes=(SCR.gRes||[]).filter(r=>scrKey(cleanName(r.school||''))===me);
+  const byAct={}; gRes.forEach(r=>{ byAct[String(r.act_id)]=r; });
+  /* ทีมของเราที่ถูกโอนขึ้นรอบระดับเขต = รายการที่ได้เป็นตัวแทนกลุ่ม */
+  const repActs=[...new Set((SCR.dEnt||[]).filter(x=>String(x.smis||'')===smis).map(x=>String(x.act_id)))];
+  const repSet=new Set(repActs);
+  /* ผลรอบระดับเขตของเรา — ตรวจทั้งชื่อโรงเรียนและต้องเป็นรายการที่เราเป็นตัวแทน */
+  const dRes=(SCR.dRes||[]).filter(r=>repSet.has(String(r.act_id)) && scrKey(cleanName(r.school||''))===me);
+  const dByAct={}; dRes.forEach(r=>{ dByAct[String(r.act_id)]=r; });
+
+  const nStu=mine.reduce((n,e)=>n+((e.students||[]).length),0);
+  const coa=new Set();
+  mine.forEach(e=>(e.coaches||[]).forEach(c=>coa.add(scrKey((c.prefix||'')+(c.name||'')))));
+  const cnt=m=>gRes.filter(r=>r.medal===m).length;
+  const rk=n=>gRes.filter(r=>Number(r.rank)===n).length;
+  return {A, mine, gRes, byAct, repActs, repSet, dRes, dByAct,
+    nAct:new Set(mine.map(e=>String(e.act_id))).size, nTeam:mine.length,
+    nStu:nStu, nCoach:coa.size,
+    g:cnt('ทอง'), s:cnt('เงิน'), b:cnt('ทองแดง'),
+    w1:rk(1), w2:rk(2), w3:rk(3)};
+}
+function scrDash(){
+  const box=$('#scrDash'); if(!box||!SCR) return;
+  const d=scrCalc();
+  const cards=[
+    ['รายการที่ส่งแข่งขัน', d.nAct, d.nTeam+' ทีม · นักเรียน '+d.nStu+' คน'],
+    ['ประกาศผลแล้ว', d.gRes.length, 'จาก '+d.nAct+' รายการที่ส่ง'],
+    ['เหรียญรางวัล', d.g+d.s+d.b, 'ทอง '+d.g+' · เงิน '+d.s+' · ทองแดง '+d.b],
+    ['ตัวแทนไปแข่งระดับเขต', d.repActs.length, d.repActs.length? 'รายการ' : 'ยังไม่มีรายการที่ได้เป็นตัวแทน']
+  ];
+  box.innerHTML=cards.map(([l,v,sub],i)=>
+    `<div class="stat s${(i%4)+1}"><div class="l">${l}</div>
+      <div class="v">${Number(v).toLocaleString('th-TH')}</div><div class="s">${qq(sub)}</div></div>`).join('');
+}
+function scrBuild(){
+  const box=$('#scrArea'); if(!box||!SCR) return;
+  const d=scrCalc(), c=DB.config||{};
+  const who=scrMyName();
+  const acts=[...new Set(d.mine.map(e=>String(e.act_id)))]
+    .map(id=>d.A[id]||{act_id:id})
+    .sort((x,y)=>String(x.category||'').localeCompare(String(y.category||''),'th')
+      || String(x.act_code||x.act_id).localeCompare(String(y.act_code||y.act_id),'th',{numeric:true}));
+
+  let h=`<div class="row noprint" style="margin:4px 0 10px">
+      <b>รายงานผลการแข่งขันของโรงเรียน</b><span class="sp" style="flex:1"></span>
+      <button class="btn d" onclick="printPanel('scrSheet')">🖨️ พิมพ์ / บันทึก PDF</button></div>
+    <div class="sheetdoc" id="scrSheet">
+      <div class="dochd"><img class="dlogo" src="logo-mark74.webp" alt="" onerror="this.remove()">
+        <div class="dt"><b>${eventName()}</b><br>${qq(groupName(SCOPE))}<br>${prtDateLine()}</div>
+        <div class="dtag">รายงานผล</div></div>
+      <div class="dline"><b>รายงานผลการแข่งขันของโรงเรียน</b></div>
+      <div class="dsub"><span>${qq(who)} · ${qq(groupName(SCOPE))}</span>
+        <span>จัดทำเมื่อ ${thDateLong(todayBE())}</span></div>
+
+      <div class="dline" style="margin-top:16px">1. <b>สรุปภาพรวมของโรงเรียน</b></div>
+      <table class="sm" style="margin-top:4px;width:100%"><tbody>
+        <tr><td style="width:42%">รายการที่ส่งเข้าแข่งขัน</td><td><b>${d.nAct}</b> รายการ · ${d.nTeam} ทีม</td></tr>
+        <tr><td>นักเรียนผู้เข้าแข่งขัน</td><td><b>${d.nStu}</b> คน</td></tr>
+        <tr><td>ครูผู้ฝึกสอน</td><td><b>${d.nCoach}</b> คน</td></tr>
+        <tr><td>รายการที่ประกาศผลแล้ว</td><td><b>${d.gRes.length}</b> รายการ · ยังไม่ประกาศผล ${Math.max(0,d.nAct-d.gRes.length)} รายการ</td></tr>
+        <tr><td>ผลรางวัล</td><td>เหรียญทอง <b>${d.g}</b> · เหรียญเงิน <b>${d.s}</b> · เหรียญทองแดง <b>${d.b}</b></td></tr>
+        <tr><td>อันดับที่ได้รับ</td><td>ชนะเลิศ <b>${d.w1}</b> · รองชนะเลิศอันดับที่ 1 <b>${d.w2}</b> · รองชนะเลิศอันดับที่ 2 <b>${d.w3}</b></td></tr>
+        <tr><td>ได้เป็นตัวแทนกลุ่มไปแข่งระดับเขต</td><td><b>${d.repActs.length}</b> รายการ</td></tr>
+      </tbody></table>
+
+      <div class="dline" style="margin-top:16px">2. <b>ผลการแข่งขันรายรายการ</b>
+        <span class="tiny">· รอบคัดเลือกระดับกลุ่มโรงเรียน · ${acts.length} รายการ</span></div>
+      <table class="sm" style="margin-top:4px;width:100%"><thead><tr>
+        <th style="width:34px">ที่</th><th>รายการแข่งขัน</th><th style="width:84px">ระดับชั้น</th>
+        <th style="width:58px">คะแนน</th><th style="width:62px">เหรียญ</th>
+        <th style="width:140px">อันดับ</th><th style="width:74px">ตัวแทนเขต</th></tr></thead><tbody>
+      ${acts.map((a,i)=>{ const r=d.byAct[String(a.act_id)];
+        return `<tr><td class="num">${i+1}</td>
+          <td>${qq(a.act_name||a.act_id)}<div class="tiny">${qq(a.category||'')}</div></td>
+          <td>${qq(a.level||'')}</td>
+          <td class="num">${r? (r.total||'') : ''}</td>
+          <td class="num">${r? qq(r.medal||'—') : ''}</td>
+          <td>${r? rankWord(r.rank) : '<span class="tiny">ยังไม่ประกาศผล</span>'}</td>
+          <td class="num">${d.repSet.has(String(a.act_id))? '✓' : ''}</td></tr>`;
+        }).join('') || '<tr><td colspan="7" class="num">ยังไม่ได้ส่งทีมเข้าแข่งขัน</td></tr>'}
+      </tbody></table>
+      <div class="tiny" style="margin-top:6px">เกณฑ์ระดับเหรียญ · ร้อยละ ${c.medal_gold||80}–100 เหรียญทอง
+        · ร้อยละ ${c.medal_silver||70} ถึงต่ำกว่า ${c.medal_gold||80} เหรียญเงิน
+        · ร้อยละ ${c.medal_bronze||60} ถึงต่ำกว่า ${c.medal_silver||70} เหรียญทองแดง
+        · ต่ำกว่าร้อยละ ${c.medal_bronze||60} เกียรติบัตรเข้าร่วมการแข่งขัน</div>
+
+      <div class="dline" style="margin-top:16px">3. <b>รายการที่ได้เป็นตัวแทนกลุ่มโรงเรียนไปแข่งขันระดับเขตพื้นที่การศึกษา</b>
+        <span class="tiny">· ${d.repActs.length} รายการ</span></div>`;
+
+  if(!d.repActs.length){
+    h+=`<div class="tiny" style="margin:4px 0">— ยังไม่มีรายการที่ได้เป็นตัวแทนกลุ่มโรงเรียน —</div>`;
+  } else {
+    const rep=d.repActs.map(id=>d.A[id]||{act_id:id})
+      .sort((x,y)=>String(x.category||'').localeCompare(String(y.category||''),'th')
+        || String(x.act_code||x.act_id).localeCompare(String(y.act_code||y.act_id),'th',{numeric:true}));
+    const anyD=rep.some(a=>d.dByAct[String(a.act_id)]);
+    h+=`<table class="sm" style="margin-top:4px;width:100%"><thead><tr>
+        <th style="width:34px">ที่</th><th style="width:64px">รหัส</th><th>รายการแข่งขัน</th>
+        <th style="width:84px">ระดับชั้น</th><th style="width:70px">ผลรอบกลุ่ม</th>
+        <th style="width:150px">ผลระดับเขต</th></tr></thead><tbody>
+      ${rep.map((a,i)=>{ const g=d.byAct[String(a.act_id)], dr=d.dByAct[String(a.act_id)];
+        return `<tr><td class="num">${i+1}</td><td class="num">${qq(a.act_code||a.act_id)}</td>
+          <td>${qq(a.act_name||a.act_id)}<div class="tiny">${qq(a.category||'')}</div></td>
+          <td>${qq(a.level||'')}</td>
+          <td class="num">${g? qq(g.medal||'')+(g.rank? ' · '+rankWord(g.rank).replace('รองชนะเลิศอันดับที่ ','รองฯ ') : '') : '—'}</td>
+          <td>${dr? (qq(dr.medal||'')+' · '+rankWord(dr.rank)+(dr.total? ' ('+dr.total+' คะแนน)' : ''))
+                  : '<span class="tiny">ยังไม่ประกาศผล</span>'}</td></tr>`;
+        }).join('')}
+      </tbody></table>`;
+    if(!anyD) h+=`<div class="tiny" style="margin-top:6px">ผลการแข่งขันระดับเขตจะขึ้นให้อัตโนมัติเมื่อเขตพื้นที่ประกาศผลแล้ว</div>`;
+  }
+
+  h+=`<div class="dfoot" style="page-break-inside:avoid">
+      ขอรับรองว่าข้อมูลผลการแข่งขันข้างต้นถูกต้องตรงตามที่ประกาศไว้
+      <div class="sign"><div><div class="ln"></div>${PRT_DOTS}<br>
+        <b>ผู้อำนวยการ${qq(/^โรงเรียน/.test(who)? who : 'โรงเรียน'+who)}</b></div></div></div>
+    </div>`;
+  box.innerHTML=h;
 }
 function renderMedals(){
   $('#medSub').textContent = (SCOPE==='ALL'?'ระดับเขตพื้นที่':'รอบคัดเลือก · '+groupName(SCOPE));
