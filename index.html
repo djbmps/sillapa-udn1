@@ -5565,7 +5565,7 @@ function clearImg(thumbId){
 
 
 /* ============================ บัตรประจำตัว (A6) ============================ */
-let CARDCFG=null, CARDPEOPLE=[], CARDVIEW=[], CURCARD='student', CARDSEL={};
+let CARDCFG=null, CARDPEOPLE=[], CARDVIEW=[], CURCARD='team', CARDSEL={};
 
 /** บรรทัดหน่วยงานบนหัวบัตร — เว็บของกลุ่มโรงเรียนให้ขึ้นชื่อกลุ่มนำหน้าชื่อเขต */
 function cardOrgLine(cfg){
@@ -5626,16 +5626,17 @@ function renderCards(){
     CARDCFG=cc;
     /* โรงเรียนดูแลได้เฉพาะรูปนักเรียนและครูผู้ฝึกสอนของตนเอง */
     const isSchool = !!(ME && ME.role==='school');
-    if(isSchool && (CURCARD==='judge'||CURCARD==='staff')) CURCARD='student';
+    if(isSchool && (CURCARD==='judge'||CURCARD==='staff')) CURCARD='team';
     /* โรงเรียน: เห็นเฉพาะรายชื่อและปุ่มอัปโหลดรูป — รูปแบบบัตรกลุ่มโรงเรียนเป็นผู้กำหนด */
-    const tpl=$('#cdTplCard'); if(tpl) tpl.style.display = isSchool? 'none':'';
+    /* มุมมอง “ทั้งทีม” ใช้แม่แบบของนักเรียนและครูคนละแบบอยู่แล้ว จึงไม่ต้องมีกล่องออกแบบบัตร */
+    const tpl=$('#cdTplCard'); if(tpl) tpl.style.display = (isSchool||CURCARD==='team')? 'none':'';
     const sv=$('#cdSaveTplBtn'); if(sv) sv.style.display = isSchool? 'none':'';
     /* โรงเรียนพิมพ์บัตรของนักเรียนตนเองได้ ตามรูปแบบที่กลุ่มโรงเรียนกำหนดไว้ */
     const lt=$('#cdListTitle');
-    if(lt) lt.textContent = isSchool? 'รายชื่อ และ 📷 อัปโหลดรูปถ่ายรายคน'
-                                    : '② รายชื่อ และ 📷 อัปโหลดรูปถ่ายรายคน';
+    if(lt) lt.textContent = (isSchool? '' : (CURCARD==='team'? '' : '② '))
+      + 'รายชื่อ และ 📷 อัปโหลดรูปถ่ายรายคน';
 
-    $('#cdTabs').innerHTML=(isSchool?['student','coach']:['student','coach','judge','staff']).map(t=>
+    $('#cdTabs').innerHTML=(isSchool?['team','student','coach']:['team','student','coach','judge','staff']).map(t=>
       `<button class="tab ${t===CURCARD?'on':''}" onclick="pickCard(this,'${t}')">${TYPE_TH[t]}</button>`).join('');
     loadCardTpl();
     cdListVis();
@@ -5648,12 +5649,27 @@ function renderCards(){
   });
 }
 function pickCard(el,t){ $$('#cdTabs .tab').forEach(x=>x.classList.remove('on')); el.classList.add('on');
-  CURCARD=t; CARDSEL={}; loadCardTpl(); cdListVis(); renderCardList(); }
+  CURCARD=t; CARDSEL={};
+  /* มุมมองทั้งทีมไม่มีแม่แบบของตัวเอง — ซ่อนกล่องออกแบบบัตรไว้ */
+  const tc=$('#cdTplCard');
+  if(tc) tc.style.display = (CURCARD==='team' || (ME&&ME.role==='school'))? 'none':'';
+  if(CURCARD!=='team') loadCardTpl();
+  cdListVis(); renderCardList(); }
+/** ประเภทที่เป็นรายชื่อของโรงเรียน (นักเรียน / ครูผู้ฝึกสอน / ทั้งทีม) */
+function isTeamKind(t){ return t==='student'||t==='coach'||t==='team'; }
+/** แม่แบบบัตรของประเภทที่ระบุ — ใช้ตอนพิมพ์มุมมองทั้งทีม ซึ่งมีทั้งบัตรนักเรียนและบัตรครูปนกัน */
+function cardTplFor(kind){
+  const list=((CARDCFG&&CARDCFG.templates)||[]).filter(t=>t.recipient_type===kind);
+  const want=(SCOPE==='ALL')? 'ALL' : SCOPE;
+  return list.find(t=>String(t.scope||'ALL')===want)
+      || list.find(t=>String(t.scope||'ALL')==='ALL')
+      || {recipient_type:kind};
+}
 /** รูปถ่ายนักเรียนและครูผู้ฝึกสอนเป็นหน้าที่ของโรงเรียน
  *  ระดับเขตจึงไม่ต้องเห็นรายชื่อสองประเภทนี้ — เห็นเฉพาะกรรมการตัดสินและคณะกรรมการดำเนินงาน
  *  ซึ่งเขตเป็นผู้ดูแลรายชื่อและอัปโหลดรูปเอง */
 function cdListHidden(){
-  return SCOPE==='ALL' && !(ME&&ME.role==='school') && (CURCARD==='student'||CURCARD==='coach');
+  return SCOPE==='ALL' && !(ME&&ME.role==='school') && isTeamKind(CURCARD);
 }
 function cdListVis(){
   const hide=cdListHidden();
@@ -5704,6 +5720,8 @@ function cardTplForm(){
   return t;
 }
 function cardPreview(){
+  /* มุมมอง “ทั้งทีม” ไม่มีบัตรตัวอย่างของตัวเอง เพราะใช้แม่แบบของนักเรียนและครูคนละแบบ */
+  if(!CARD_SAMPLE[CURCARD]){ const pv=$('#cdPrev'); if(pv){ pv.innerHTML=''; pv.style.height='0'; } return; }
   const t=cardTplForm(), w=$('#cdPrev').clientWidth||400;
   const cw=397;  // 105mm ≈ 397px
   const sc=Math.min(1,(w-4)/cw);
@@ -5740,11 +5758,25 @@ async function saveCardTpl(){
     alert('บันทึกเทมเพลตบัตร '+TYPE_TH[CURCARD]+' แล้ว');
   }catch(e){ alert(e.message); }
 }
+/** มุมมองทั้งทีม — รวมนักเรียนกับครูผู้ฝึกสอนไว้ด้วยกัน เรียงตามรายการแข่งขัน → โรงเรียน → นักเรียนก่อนครู */
+async function cardPeople(q, sm){
+  if(CURCARD!=='team') return api('listCardPeople',{scope:SCOPE, type:CURCARD, q:q, school_smis:sm});
+  const [a,b]=await Promise.all([
+    api('listCardPeople',{scope:SCOPE, type:'student', q:q, school_smis:sm}),
+    api('listCardPeople',{scope:SCOPE, type:'coach',   q:q, school_smis:sm})]);
+  const items=[...(a.items||[]), ...(b.items||[])].sort((x,y)=>
+    String(x.detail||'').localeCompare(String(y.detail||''),'th')
+    || String(x.org||'').localeCompare(String(y.org||''),'th')
+    || (x.kind==='student'? 0:1)-(y.kind==='student'? 0:1)
+    || String(x.name||'').localeCompare(String(y.name||''),'th'));
+  items.forEach((x,i)=>x.no=i+1);
+  return {items:items, total:(a.total||0)+(b.total||0)};
+}
 function renderCardList(){
   /* ระดับเขตไม่เห็นรายชื่อนักเรียน/ครูผู้ฝึกสอน จึงไม่ต้องเรียกข้อมูลให้เสียเวลา */
   if(cdListHidden()){ CARDPEOPLE=[]; CARDVIEW=[]; return; }
-  api('listCardPeople',{scope:SCOPE, type:CURCARD, q:$('#cd_q').value.trim(),
-      school_smis:(CURCARD==='student'||CURCARD==='coach')?$('#cd_school').value:''}).then(r=>{
+  cardPeople($('#cd_q').value.trim(),
+      isTeamKind(CURCARD)? $('#cd_school').value : '').then(r=>{
     CARDPEOPLE=r.items;
     /* เลือกรายการแข่งขันที่จะทำบัตร — โรงเรียนที่ส่งหลายรายการจะได้ไล่อัปโหลดทีละรายการ */
     const sa=$('#cd_act');
@@ -5757,7 +5789,7 @@ function renderCardList(){
       sa.innerHTML='<option value="">ทุกรายการแข่งขัน</option>'+
         acts.map(a=>`<option value="${qq(a.id)}">${qq(a.name)}</option>`).join('');
       if(keep && acts.some(a=>a.id===keep)) sa.value=keep;
-      sa.style.display=((CURCARD==='student'||CURCARD==='coach') && acts.length)?'':'none';
+      sa.style.display=(isTeamKind(CURCARD) && acts.length)?'':'none';
     }
     const pickAct=sa? sa.value : '';
     const items = pickAct? r.items.filter(x=>String(x.act_id||'')===pickAct) : r.items;
@@ -5767,11 +5799,12 @@ function renderCardList(){
       (items.length-withPhoto? ' · <span style="color:var(--bad)">ยังไม่มีรูป '+(items.length-withPhoto)+'</span>':'')+
       (pickAct? ' <span class="hint">(ทั้งหมด '+r.total+' คน)</span>':'');
     $('#cd_school').style.display=
-      ((CURCARD==='student'||CURCARD==='coach') && !(ME&&ME.role==='school'))?'':'none';
+      (isTeamKind(CURCARD) && !(ME&&ME.role==='school'))?'':'none';
     $('#cdList').innerHTML = items.length? items.map((x,i)=>`<div class="cardrow">
         <input type="checkbox" ${CARDSEL[x.kind+'|'+x.id]?'checked':''} onchange="cdSel('${x.kind}','${x.id}',this.checked)">
         ${x.photo_url? `<img class="pv" src="${imgSrc(x.photo_url)}">` : '<div class="pv none">👤</div>'}
         <div style="flex:1;min-width:0"><b>${qq(x.name)}</b>${
+          CURCARD==='team'? ` <span class="pill ${x.kind==='coach'?'w':'ok'}">${x.kind==='coach'?'ครูผู้ฝึกสอน':'นักเรียน'}</span>`:''}${
           String(x.round||'')==='DISTRICT'? ' <span class="pill i">ตัวแทนกลุ่ม · รอบระดับเขต</span>':''}
           <div class="hint" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${qq(x.detail||'')}${x.org? ' · '+cleanTxt(x.org):''}</div></div>
         <button class="btn g sm" onclick="uploadPhoto(${i})">${x.photo_url?'เปลี่ยนรูป':'📷 อัปโหลดรูป'}</button>
@@ -5841,10 +5874,12 @@ function printCards(){
   const list=sel.length? sel : base;
   if(!list.length) return alert('ยังไม่มีรายชื่อให้พิมพ์');
   if(!sel.length && !confirm('ยังไม่ได้เลือกรายชื่อ — จะพิมพ์ทั้งหมด '+list.length+' ใบเลยหรือไม่?')) return;
-  const t=cardTplForm();
+  /* มุมมองทั้งทีมมีทั้งบัตรนักเรียนและบัตรครูปนกัน จึงเลือกแม่แบบตามประเภทของแต่ละใบ */
+  const t=(CURCARD==='team')? null : cardTplForm();
+  const tplOf=x=>t||cardTplFor(x.kind);
   let html='', n=0;
   for(let i=0;i<list.length;i+=4){
-    html+='<div class="cardsheet">'+list.slice(i,i+4).map(x=>cardHTML(x,t,CARDCFG)).join('')+'</div>';
+    html+='<div class="cardsheet">'+list.slice(i,i+4).map(x=>cardHTML(x,tplOf(x),CARDCFG)).join('')+'</div>';
     n++;
   }
   $('#cardArea').innerHTML=`<div class="noprint" style="margin-bottom:10px">
@@ -7578,7 +7613,8 @@ function certStyleOf(t){
            yt: n(t.y_date, CERT_Y_DEF.date) };
 }
 const PT=v=>(Number(v)*1.3333).toFixed(1)+'px';
-const TYPE_TH={student:'นักเรียน',coach:'ครูผู้ฝึกสอน',judge:'คณะกรรมการตัดสิน',staff:'คณะกรรมการดำเนินงาน'};
+const TYPE_TH={student:'นักเรียน',coach:'ครูผู้ฝึกสอน',judge:'คณะกรรมการตัดสิน',staff:'คณะกรรมการดำเนินงาน',
+  team:'ทั้งทีม (นักเรียน+ครู)'};
 
 function fillCert(txt,it,cfg){
   const map={'{ชื่อผู้รับ}':qq(it.name||''),'{โรงเรียน}':cleanTxt(it.school||''),
