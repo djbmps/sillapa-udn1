@@ -12405,11 +12405,11 @@ function prDrawDash(list, sent){
   const wait=Math.max(0,(list||[]).length-sent);
   const cards=[
     ['กลุ่มที่โอนเข้ามาแล้ว', sent+' / '+(list||[]).length,
-      (wait? 'ยังไม่โอน '+wait+' กลุ่ม' : 'ครบทุกกลุ่มแล้ว')+' ›', "statJump('prBoard')", 'ดูการโอนของแต่ละกลุ่ม'],
+      (wait? 'ยังไม่โอน '+wait+' กลุ่ม' : 'ครบทุกกลุ่มแล้ว'), "statJump('prBoard')", 'ดูการโอนของแต่ละกลุ่ม'],
     ['ทีมที่รับโอน', Number(PRB.total_teams||0).toLocaleString('th-TH'),
-      (nWd? 'สละสิทธิ์ '+nWd+' ทีม' : 'ยังไม่มีทีมสละสิทธิ์')+' ›', "statJump('prDetail')", 'ดูรายการที่โอนเข้ามา'],
-    ['กิจกรรมที่มีทีมตัวแทน', nAct+' / '+nAll, 'จากรายการที่เปิดแข่ง ›', "statJump('prDetail')", 'ดูรายการที่โอนเข้ามา'],
-    ['โรงเรียนที่เป็นตัวแทน', nSch, 'โรงเรียน ›', "statJump('prDetail')", 'ดูรายการที่โอนเข้ามา']
+      (nWd? 'สละสิทธิ์ '+nWd+' ทีม' : 'ยังไม่มีทีมสละสิทธิ์'), "statJump('prDetail')", 'ดูรายการที่โอนเข้ามา'],
+    ['กิจกรรมที่มีทีมตัวแทน', nAct+' / '+nAll, 'จากรายการที่เปิดแข่ง', "statJump('prDetail')", 'ดูรายการที่โอนเข้ามา'],
+    ['โรงเรียนที่เป็นตัวแทน', nSch, 'โรงเรียน', "statJump('prDetail')", 'ดูรายการที่โอนเข้ามา']
   ];
   box.className='grid g4';
   box.innerHTML=cards.map(statCard).join('');
