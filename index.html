@@ -1584,6 +1584,9 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
 
       <!-- ===== โหมดเขตพื้นที่ — ติดตาม รีเซ็ต เปิด-ปิดช่วงเวลา ===== -->
       <div id="prDistBox" style="display:none">
+        <!-- สรุปการรับโอนของทั้งเขต — กดการ์ดแล้วเลื่อนไปตารางที่เกี่ยวข้อง -->
+        <div class="grid g4" id="prDash" style="margin-bottom:14px"></div>
+
         <div class="card" style="margin-bottom:14px">
           <div class="ch"><h3>ช่วงเวลารับโอนตัวแทน</h3><span class="sp"></span><span id="prWinState"></span></div>
           <div class="cb">
@@ -12388,6 +12391,28 @@ async function doPromoteBatch(){
   finally{ b.disabled=false; prCount(); }
 }
 
+/** แดชบอร์ดสรุปการรับโอนของเขต — กี่กลุ่มโอนแล้ว กี่ทีม กี่กิจกรรม กี่โรงเรียน */
+function prDrawDash(list, sent){
+  const box=$('#prDash'); if(!box) return;
+  const items=(PRB&&PRB.items)||[];
+  const live=[];
+  items.forEach(it=>(it.teams||[]).forEach(t=>{ if(String(t.status||'')!=='สละสิทธิ์') live.push({a:it.act_id,s:t.school}); }));
+  const nAct=new Set(live.map(x=>String(x.a))).size;
+  const nSch=new Set(live.map(x=>String(x.s||''))).size;
+  const nWd=(list||[]).reduce((n,g)=>n+Number(g.withdrawn||0),0);
+  const nAll=(actsOf()||[]).length;
+  const wait=Math.max(0,(list||[]).length-sent);
+  const cards=[
+    ['กลุ่มที่โอนเข้ามาแล้ว', sent+' / '+(list||[]).length,
+      (wait? 'ยังไม่โอน '+wait+' กลุ่ม' : 'ครบทุกกลุ่มแล้ว')+' ›', "statJump('prBoard')", 'ดูการโอนของแต่ละกลุ่ม'],
+    ['ทีมที่รับโอน', Number(PRB.total_teams||0).toLocaleString('th-TH'),
+      (nWd? 'สละสิทธิ์ '+nWd+' ทีม' : 'ยังไม่มีทีมสละสิทธิ์')+' ›', "statJump('prDetail')", 'ดูรายการที่โอนเข้ามา'],
+    ['กิจกรรมที่มีทีมตัวแทน', nAct+' / '+nAll, 'จากรายการที่เปิดแข่ง ›', "statJump('prDetail')", 'ดูรายการที่โอนเข้ามา'],
+    ['โรงเรียนที่เป็นตัวแทน', nSch, 'โรงเรียน ›', "statJump('prDetail')", 'ดูรายการที่โอนเข้ามา']
+  ];
+  box.className='grid g4';
+  box.innerHTML=cards.map(statCard).join('');
+}
 /* ---------- โหมดเขต ---------- */
 function drawPromoteDistrict(){
   const w=PRB.window;
@@ -12402,6 +12427,7 @@ function drawPromoteDistrict(){
     : (PRB.groups||[]);
   const sent=list.filter(g=>g.teams>0).length;
   $('#prSum').textContent = `โอนแล้ว ${sent}/${list.length} กลุ่ม · รวม ${PRB.total_teams} ทีม`;
+  prDrawDash(list, sent);
   tbl($('#prBoard'),['กลุ่มโรงเรียน','รายการที่โอน','จำนวนทีม','สละสิทธิ์','โอนล่าสุด','สถานะ','จัดการ'],
     list.map(g=>`<tr><td><b>${g.group_name||g.group_code}</b></td>
       <td class="num">${g.act_count||0}</td><td class="num">${g.teams||0}</td>
