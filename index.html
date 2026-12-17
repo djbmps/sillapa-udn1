@@ -1609,6 +1609,7 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
           <div class="cb" style="padding:0;overflow:auto"><table id="prBoard"></table></div></div>
 
         <div class="card" style="margin-bottom:14px"><div class="ch"><h3>รายการที่โอนเข้ามา</h3><span class="sp"></span>
+          <span class="hint" id="prDetailCount"></span>
           <select id="prFilter" onchange="drawPromoteDetail()"
                   style="padding:8px 11px;border:1px solid var(--line);border-radius:9px;background:#fff"></select></div>
           <div class="cb" style="padding:0;overflow:auto"><table id="prDetail"></table></div></div>
@@ -12443,21 +12444,52 @@ function drawPromoteDistrict(){
   drawPromoteDetail();
 }
 
+/** รายการที่โอนเข้ามา — จัดเป็นหมวดตามกลุ่มสาระ แล้วไล่รายกิจกรรม โรงเรียน และกลุ่มต้นทาง */
 function drawPromoteDetail(){
   if(!PRB) return;
   const g=$('#prFilter').value;
   const items=(PRB.items||[]).filter(i=>!g||i.group_code===g);
-  tbl($('#prDetail'),['กลุ่ม','รายการแข่งขัน','โรงเรียนที่เป็นตัวแทน','โอนเมื่อ','จัดการ'],
-    items.map(it=>`<tr><td>${it.group_name||it.group_code}</td>
-      <td><b>${it.act_name}</b> <span class="hint">${it.level||''}</span></td>
-      <td>${it.teams.map(t=>`${cleanName(t.school)} <span class="hint">(${qq(rankWord(t.rank))}${t.medal?' · '+qq(t.medal):''})</span>`+
-        (t.status==='สละสิทธิ์'
-          ? ' <span class="pill b">สละสิทธิ์</span>'
-          : ` <button class="btn sm" style="padding:1px 7px" title="โรงเรียนนี้ไม่ไปแข่งระดับเขต"
-               onclick="withdrawPromote('${t.promotion_id}','${qq(String(t.school||'')).replace(/'/g,'')}')">สละสิทธิ์</button>`)
-        ).join('<br>')}</td>
-      <td class="hint">${it.last_at? tsTh(it.last_at):''}</td>
-      <td><button class="btn g sm" onclick="resetPromote('${it.group_code}','${it.act_id}','${(it.act_name||'').replace(/'/g,"")}')">รีเซ็ตรายการนี้</button></td></tr>`).join(''));
+  const A={}; (actsOf()||[]).forEach(a=>A[String(a.act_id)]=a);
+  /* รวมกิจกรรมเดียวกันที่มาจากหลายกลุ่มให้อยู่แถวเดียวกันไม่ได้ เพราะต้องรีเซ็ตรายกลุ่ม
+     จึงเรียงตาม กลุ่มสาระ → รหัสกิจกรรม → ชื่อกลุ่มโรงเรียน แทน */
+  const byCat={};
+  items.forEach(it=>{
+    const a=A[String(it.act_id)]||{};
+    const cn=a.category||'อื่น ๆ';
+    (byCat[cn]=byCat[cn]||[]).push(Object.assign({}, it, {_code:a.act_code||it.act_id, _lv:a.level||it.level||''}));
+  });
+  const cats=Object.keys(byCat).sort((x,y)=>x.localeCompare(y,'th'));
+  cats.forEach(cn=>byCat[cn].sort((x,y)=>
+    String(x._code).localeCompare(String(y._code),'th',{numeric:true})
+    || String(x.group_name||'').localeCompare(String(y.group_name||''),'th')));
+
+  const head=['ที่','รายการแข่งขัน','โรงเรียนที่เป็นตัวแทน','กลุ่มโรงเรียน','โอนเมื่อ','จัดการ'];
+  let body='';
+  cats.forEach(cn=>{
+    const list=byCat[cn];
+    const nTeam=list.reduce((n,it)=>n+((it.teams||[]).filter(t=>String(t.status||'')!=='สละสิทธิ์').length),0);
+    body+=`<tr><td colspan="${head.length}" style="background:var(--line-2);font-weight:700">
+        ${qq(cn)} <span class="hint">· ${list.length} กิจกรรม · ${nTeam} ทีม</span></td></tr>`;
+    list.forEach((it,i)=>{
+      body+=`<tr><td class="num" style="color:var(--ink-3)">${i+1}</td>
+        <td><b>${qq(it.act_name)}</b> <span class="hint">${qq(it._lv)}</span>
+          <div class="hint">รหัส ${qq(it._code)}</div></td>
+        <td>${(it.teams||[]).map(t=>`${qq(cleanName(t.school))} <span class="hint">(${qq(rankWord(t.rank))}${t.medal?' · '+qq(t.medal):''})</span>`+
+          (t.status==='สละสิทธิ์'
+            ? ' <span class="pill b">สละสิทธิ์</span>'
+            : ` <button class="btn sm" style="padding:1px 7px" title="โรงเรียนนี้ไม่ไปแข่งระดับเขต"
+                 onclick="withdrawPromote('${t.promotion_id}','${qq(String(t.school||'')).replace(/'/g,'')}')">สละสิทธิ์</button>`)
+          ).join('<br>')}</td>
+        <td>${qq(it.group_name||it.group_code)}</td>
+        <td class="hint">${it.last_at? tsTh(it.last_at):''}</td>
+        <td><button class="btn g sm" onclick="resetPromote('${it.group_code}','${it.act_id}','${(it.act_name||'').replace(/'/g,"")}')">รีเซ็ตรายการนี้</button></td></tr>`;
+    });
+  });
+  tbl($('#prDetail'), head, body);
+  const dc=$('#prDetailCount');
+  if(dc) dc.textContent = items.length
+    ? cats.length+' กลุ่มสาระ · '+items.length+' กิจกรรม'
+    : '';
 }
 
 async function savePromoteWin(){
