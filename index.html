@@ -6003,21 +6003,30 @@ function drawJudgeOv(){
   if(st==='y') list=list.filter(a=>(byAct[a.act_id]||[]).length);
   if(st==='n') list=list.filter(a=>!(byAct[a.act_id]||[]).length);
 
-  const head=['รายการแข่งขัน','ระดับชั้น','จำนวน','รายชื่อกรรมการตัดสิน'];
+  const head=['รายการแข่งขัน','กรรมการ','รายชื่อคณะกรรมการตัดสิน','จัดการ'];
   let last=null, html='';
   list.forEach(a=>{
     if(a.category!==last){ last=a.category;
-      html+=`<tr><td colspan="${head.length}" style="background:var(--line-2);font-weight:700">${qq(a.category||'อื่น ๆ')}</td></tr>`; }
+      const inCat=list.filter(x=>String(x.category||'')===String(a.category||''));
+      const okCat=inCat.filter(x=>(byAct[x.act_id]||[]).length).length;
+      html+=`<tr><td colspan="${head.length}" style="background:var(--line-2);font-weight:700;position:sticky;top:0">
+        ${qq(a.category||'อื่น ๆ')} <span class="hint">· ${inCat.length} กิจกรรม · ครบแล้ว ${okCat}</span></td></tr>`; }
     const rows=(byAct[a.act_id]||[]).slice().sort((x,y)=>
       (JG_ORDER[x.role]===undefined?2:JG_ORDER[x.role])-(JG_ORDER[y.role]===undefined?2:JG_ORDER[y.role]));
     const need=Number(a.judges_required||5);
-    const names=rows.map(r=>{ const j=J[String(r.judge_id)]||{};
-      return `${j.name? judgeName(j) : qq(r.judge_id)}<span class="hint"> · ${qq(r.role||'กรรมการ')}${j.org? ' · '+qq(cleanName(j.org)):''}</span>`;
-    }).join('<br>');
-    html+=`<tr><td><b>${qq(a.act_code? a.act_code+' · ':'')}${qq(cleanTxt(a.act_name||''))}</b></td>
-      <td style="white-space:nowrap">${qq(a.level||'')}</td>
+    /* รายชื่อแบบมีลำดับ อ่านง่ายกว่าเดิม — ชื่อหนา ตำแหน่งในคณะเป็นป้าย หน่วยงานอยู่บรรทัดรอง */
+    const names=rows.map((r,i)=>{ const j=J[String(r.judge_id)]||{};
+      return `<div style="padding:2px 0${i? ';border-top:1px dashed var(--line-2)':''}">
+        <span style="color:var(--ink-3)">${i+1}.</span> <b>${j.name? judgeName(j) : qq(r.judge_id)}</b>
+        <span class="pill i" style="margin-left:4px">${qq(r.role||'กรรมการ')}</span>
+        ${j.org? '<div class="hint" style="margin-left:17px">'+qq(cleanName(j.org))+'</div>':''}</div>`;
+    }).join('');
+    html+=`<tr><td style="min-width:240px"><b>${qq(a.act_code? a.act_code+' · ':'')}${qq(cleanTxt(a.act_name||''))}</b>
+        <div class="hint">${qq(a.level||'')}</div></td>
       <td class="num" style="white-space:nowrap">${rows.length? `<span class="pill ${rows.length>=need?'ok':'w'}">${rows.length}/${need}</span>` : '<span class="pill b">ยังไม่มี</span>'}</td>
-      <td>${names||'<span class="hint">— ยังไม่ได้มอบหมาย —</span>'}</td></tr>`;
+      <td>${names||'<span class="hint">— ยังไม่ได้มอบหมาย —</span>'}</td>
+      <td style="white-space:nowrap"><button class="btn${rows.length?' g':''} sm" onclick="jgOvManage('${a.act_id}')">${
+        rows.length? '✏️ แก้ไข' : '+ เพิ่มกรรมการ'}</button></td></tr>`;
   });
   tbl(box, head, html || `<tr><td colspan="${head.length}" style="padding:22px;text-align:center;color:var(--ink-3)">ไม่มีรายการตามเงื่อนไขที่เลือก</td></tr>`);
   const done=acts.filter(a=>(byAct[a.act_id]||[]).length).length;
@@ -6025,6 +6034,81 @@ function drawJudgeOv(){
     ' ที่นั่ง · แสดง '+list.length+' รายการ';
 }
 
+/* ---------- แก้ไขคณะกรรมการของรายการแข่งขันจากตารางภาพรวมได้เลย ----------
+   ผู้ดูแลกลุ่มโรงเรียนใช้ได้เหมือนผู้ดูแลเขต (ขอบเขตถูกบังคับที่ฝั่งเซิร์ฟเวอร์ให้เป็นของกลุ่มตนเอง) */
+let JOV_ACT='';
+function jgOvManage(actId){
+  if(!ME) return alert('กรุณาเข้าสู่ระบบก่อน');
+  JOV_ACT=String(actId);
+  const a=(actsOf()||[]).find(x=>String(x.act_id)===JOV_ACT)||{act_id:actId};
+  openModal('คณะกรรมการตัดสิน · '+cleanTxt(a.act_name||actId)+' '+(a.level||''),
+    `<div class="hint" style="margin-bottom:10px">${qq(a.category||'')} · รหัส ${qq(a.act_code||a.act_id)}
+       · ต้องการกรรมการ ${Number(a.judges_required||5)} คน</div>
+     <div id="jovList">กำลังโหลด…</div>
+     <div class="card" style="margin-top:12px"><div class="cb">
+       <div class="row" style="align-items:flex-end">
+         <div class="fld" style="margin:0;flex:1;min-width:210px"><label>เลือกกรรมการ</label>
+           <select id="jov_j" style="width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff"></select></div>
+         <div class="fld" style="margin:0;min-width:185px"><label>ตำแหน่งในคณะกรรมการ</label>
+           <select id="jov_r" style="width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff"></select></div>
+         <button class="btn" onclick="jgOvAdd()">+ มอบหมาย</button>
+       </div>
+       <div class="hint" style="margin-top:8px">ยังไม่มีชื่อที่ต้องการ · เพิ่มรายชื่อได้ที่ปุ่ม
+         <b>“+ เพิ่มกรรมการ”</b> ด้านบนของหน้านี้ แล้วกลับมามอบหมายอีกครั้ง</div>
+     </div></div>`);
+  $('#mOk').style.display='none';
+  const bx=document.querySelector('#modal .box'); if(bx) bx.classList.add('wide');
+  const sj=$('#jov_j');
+  if(sj) sj.innerHTML = (JUDGES||[]).length
+    ? JUDGES.map(j=>`<option value="${qq(j.judge_id)}">${qq(judgeName(j))}${j.org? ' · '+qq(cleanName(j.org)):''}</option>`).join('')
+    : '<option value="">— ยังไม่มีรายชื่อกรรมการ —</option>';
+  const sr=$('#jov_r');
+  if(sr){ sr.innerHTML=JUDGE_ROLES.map(r=>`<option value="${r}">${r}</option>`).join(''); sr.value='กรรมการ'; }
+  jgOvDraw();
+}
+function jgOvDraw(){
+  const box=$('#jovList'); if(!box) return;
+  const J={}; (JUDGES||[]).forEach(j=>J[String(j.judge_id)]=j);
+  const rows=(JGOV||[]).filter(x=>String(x.act_id)===JOV_ACT).slice().sort((x,y)=>
+    (JG_ORDER[x.role]===undefined?2:JG_ORDER[x.role])-(JG_ORDER[y.role]===undefined?2:JG_ORDER[y.role]));
+  if(!rows.length){ box.innerHTML='<div class="note i"><span>👤</span><div>ยังไม่ได้มอบหมายกรรมการให้รายการนี้ — เลือกชื่อด้านล่างแล้วกด “+ มอบหมาย”</div></div>'; return; }
+  box.innerHTML='<div style="overflow:auto"><table><thead><tr><th style="width:34px">ที่</th><th>ชื่อ-สกุล</th>'+
+    '<th style="width:190px">ตำแหน่งในคณะ</th><th>หน่วยงาน</th><th style="width:96px"></th></tr></thead><tbody>'+
+    rows.map((r,i)=>{ const j=J[String(r.judge_id)]||{}; const idx=(JUDGES||[]).indexOf(j);
+      return `<tr><td class="num">${i+1}</td>
+        <td><b>${j.name? qq(judgeName(j)) : qq(r.judge_id)}</b>${
+          idx>=0? ` <button class="btn g sm" style="padding:0 6px" title="แก้ไขข้อมูลกรรมการ" onclick="closeModal();editJudge(${idx})">✏️</button>`:''}</td>
+        <td><select onchange="jgOvRole('${qq(r.id)}',this.value)"
+             style="width:100%;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:#fff">${
+             JUDGE_ROLES.map(x=>`<option ${String(r.role||'กรรมการ')===x?'selected':''}>${x}</option>`).join('')}</select></td>
+        <td class="hint">${qq(cleanName(j.org||''))}</td>
+        <td><button class="btn g sm" onclick="jgOvDel('${qq(r.id)}')">ถอน</button></td></tr>`;
+    }).join('')+'</tbody></table></div>';
+}
+/** โหลดรายการมอบหมายใหม่แล้ววาดทั้งกล่องย่อยและตารางภาพรวม */
+async function jgOvSync(){
+  try{ JGOV=await api('listJudgeAssign',{scope:SCOPE}); }catch(e){}
+  jgOvDraw(); drawJudgeOv();
+}
+async function jgOvAdd(){
+  const jid=(($('#jov_j')||{}).value)||'', role=(($('#jov_r')||{}).value)||'กรรมการ';
+  if(!jid) return alert('ยังไม่มีรายชื่อกรรมการ — เพิ่มรายชื่อที่ปุ่ม “+ เพิ่มกรรมการ” ด้านบนก่อน');
+  try{ await api('saveJudgeAssign',{assign:{act_id:JOV_ACT, judge_id:jid, role:role}, scope:SCOPE});
+    await jgOvSync();
+  }catch(e){ alert(e.message); }
+}
+async function jgOvDel(id){
+  if(!confirm('ถอนกรรมการท่านนี้ออกจากรายการแข่งขัน?')) return;
+  try{ await api('deleteJudgeAssign',{id:id}); await jgOvSync(); }
+  catch(e){ alert(e.message); }
+}
+/** เปลี่ยนตำแหน่งในคณะของผู้ที่มอบหมายไว้แล้ว */
+async function jgOvRole(id, role){
+  const r=(JGOV||[]).find(x=>String(x.id)===String(id)); if(!r) return;
+  try{ await api('saveJudgeAssign',{assign:{id:id, act_id:r.act_id, judge_id:r.judge_id, role:role}, scope:SCOPE});
+    await jgOvSync();
+  }catch(e){ alert(e.message); }
+}
 /** กล่องอธิบายที่มาของรายชื่อ + สถานะใบสมัครจากระบบรับสมัครของเขต
     ทำให้เห็นว่าทำเนียบว่างเพราะอะไร และขั้นต่อไปคืออะไร */
 function jgDrawNote(){
