@@ -6040,6 +6040,11 @@ function drawJudgeOv(){
 
 /* ---------- ส่งออกรายงานคณะกรรมการตัดสิน ----------
    ใช้ตัวกรองกลุ่มสาระ/สถานะที่เลือกอยู่บนหน้าจอ — เห็นอย่างไรได้อย่างนั้น */
+/** กันกดส่งออกก่อนข้อมูลมอบหมายจะโหลดเสร็จ — รายงานจะได้ไม่ว่างเปล่า */
+async function jgEnsureOv(){
+  if(JGOV && JGOV.length) return;
+  try{ JGOV=await api('listJudgeAssign',{scope:SCOPE}); drawJudgeOv(); }catch(e){}
+}
 function jgReportRows(){
   const J={}; (JUDGES||[]).forEach(j=>J[String(j.judge_id)]=j);
   const cat=(($('#jgOvCat')||{}).value)||'', st=(($('#jgOvSt')||{}).value)||'';
@@ -6059,6 +6064,7 @@ async function jgExport(){
   const btn=event&&event.currentTarget;
   const done=btn? btnBusy(btn,'กำลังสร้างไฟล์…') : ()=>{};
   try{
+    await jgEnsureOv();
     const XL=await loadXlsx();
     const {acts,J}=jgReportRows();
     const who=(SCOPE==='ALL'? districtName() : groupName(SCOPE));
@@ -6104,10 +6110,12 @@ async function jgExport(){
   done();
 }
 /** รายงานคณะกรรมการตัดสินแบบเอกสาร — แยกตามกลุ่มสาระ พร้อมช่องลงนาม */
-function jgPrintDoc(){
+async function jgPrintDoc(){
   const box=$('#jgPrintArea'); if(!box) return;
+  box.innerHTML='<div class="note i" style="margin:12px 0"><span>⏳</span><div>กำลังจัดหน้ารายงาน…</div></div>';
+  await jgEnsureOv();
   const {acts}=jgReportRows();
-  if(!acts.length) return alert('ไม่มีรายการตามเงื่อนไขที่เลือก');
+  if(!acts.length){ box.innerHTML=''; return alert('ไม่มีรายการตามเงื่อนไขที่เลือก'); }
   const who=(SCOPE==='ALL'? districtName() : groupName(SCOPE));
   const seats=acts.reduce((n,a)=>n+a._js.length,0), hasN=acts.filter(a=>a._js.length).length;
   const cats=[...new Set(acts.map(a=>a.category||'อื่น ๆ'))];
