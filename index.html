@@ -14319,7 +14319,12 @@ function prtHead(act, tag, schDate){
       <span>รหัสกิจกรรม : ${act.act_id||''}</span></div>`;
 }
 function prtSchedLine(act, pack){
-  const sch=(pack.schedule||[]).find(x=>String(x.act_id)===String(act.act_id))||{};
+  /* ตารางแข่งขันเป็นของแต่ละรอบ — เอกสารของกลุ่มต้องใช้ตารางของกลุ่มนั้น
+     ไม่ใช่แถวของรอบระดับเขตหรือกลุ่มอื่นที่มีรหัสกิจกรรมเดียวกัน (เดิมทำให้วันที่ในเอกสารไม่ตรงกัน) */
+  const want=(SCOPE==='ALL')? 'DISTRICT' : SCOPE;
+  const vg={}; (pack.venues||[]).forEach(v=>{ vg[String(v.venue_id)]=String(v.group_code||''); });
+  const gOf=x=>String(x.group_code||'') || vg[String(x.venue_id)] || 'DISTRICT';
+  const sch=(pack.schedule||[]).find(x=>String(x.act_id)===String(act.act_id) && gOf(x)===want)||{};
   const ven=(pack.venues||[]).find(v=>String(v.venue_id)===String(sch.venue_id))||{};
   return {date: sch.date? thDateLong(sch.date):'', time: sch.start_time||'',
           venue: ven.name? (ven.name+(ven.room?' ห้อง '+ven.room:'')) : (sch.venue_id||'')};
