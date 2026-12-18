@@ -1953,7 +1953,8 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
               <select id="smPub" onchange="drawSched()" style="padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff">
                 <option value="">ทุกสถานะ</option><option value="Y">เปิดแล้ว</option><option value="N">ยังไม่เปิด</option></select>
               <span class="hint" id="smCount"></span>
-            </div></div>
+            </div>
+            <div id="smWarnDate" style="margin-top:10px"></div></div>
           <div class="cb" style="padding:0;overflow:auto"><table id="smTbl"></table></div></div>
       </div>
     </section>
@@ -14060,12 +14061,26 @@ function drawSched(){
     return true;
   });
   $('#smCount').textContent = rows.length+' / '+SM.schedule.length+' รายการ';
+  /* เทียบวันในตารางกับช่วงวันจัดการแข่งขันที่ตั้งไว้ — ถ้าไม่ตรง เอกสารที่พิมพ์จะขึ้นวันไม่ตรงกัน */
+  const w=scopeDates(), wa=w.open_at||'', wb=w.close_at||wa;
+  const outOf=d=>{ const x=dstr(d); if(!x||!wa) return false; return (x<wa)||(wb&&x>wb); };
+  const bad=SM.schedule.filter(x=>outOf(x.date));
+  const wbox=$('#smWarnDate');
+  if(wbox) wbox.innerHTML = bad.length
+    ? `<div class="note b"><span>⚠️</span><div><b>วันที่ในตารางไม่ตรงกับวันจัดการแข่งขันที่ตั้งไว้ ${bad.length} รายการ</b>
+        <div class="hint" style="margin-top:4px">วันจัดการแข่งขันของ${qq(smScopeName())}ที่ตั้งไว้คือ
+          ${wa? thDateLong(wa):'(ยังไม่กำหนด)'}${(wb&&wb!==wa)? ' ถึง '+thDateLong(wb):''}
+          · วันที่พบในตาราง ${[...new Set(bad.map(x=>thDateLong(dstr(x.date))))].join(' · ')}
+          <br>แก้ได้ 2 ทาง — แก้วันในตารางให้อยู่ในช่วง หรือแก้ช่วงวันจัดการแข่งขันที่เมนู
+          <a href="javascript:void(0)" onclick="go('site')"><b>หน้าเว็บ &amp; แบนเนอร์</b></a></div></div></div>`
+    : '';
   tbl($('#smTbl'),['รายการแข่งขัน','ระดับชั้น','วันที่','เวลา','สนาม / ห้อง','สถานะ','บนหน้าเว็บ',''],
     rows.map(s=>{
       const on=s.published==='Y', busy=!!s._saving;
       return `<tr${busy?' style="opacity:.62"':''}><td><b>${actName(s.act_id)}</b><br><span class="hint">${s.act_id}</span></td>
         <td>${actLevel(s.act_id)}</td>
-        <td style="white-space:nowrap">${s.date? thDateLong(dstr(s.date)) : '—'}</td>
+        <td style="white-space:nowrap">${s.date? thDateLong(dstr(s.date)) : '—'}${
+          outOf(s.date)? ' <span class="pill w" title="ไม่อยู่ในช่วงวันจัดการแข่งขันที่ตั้งไว้">นอกช่วง</span>':''}</td>
         <td style="white-space:nowrap">${tmRange(s.start_time,s.end_time)}</td>
         <td>${venName(s.venue_id)||'—'}${s.room? '<br><span class="hint">'+s.room+'</span>':''}</td>
         <td>${s.status||''}</td>
@@ -14291,11 +14306,14 @@ function prtPicked(){ return $$('#prtDocs input[type=checkbox]:checked').map(c=>
 const PRT_DOTS='(............................................)';
 /** ช่วงวันแข่งขันแบบไม่มีจุดนำหน้า — ใช้บนหัวเอกสาร */
 function prtDateLine(){ return String(eventDateLine()||'').replace(/^\s*·\s*/,''); }
-function prtHead(act, tag){
+function prtHead(act, tag, schDate){
+  /* วันที่บนหัวเอกสาร — ถ้ากิจกรรมนี้มีวันแข่งในตารางแล้ว ให้ใช้วันของกิจกรรม
+     ไม่ใช้ช่วงวันของงานทั้งงาน จะได้ไม่ขัดกับวันที่พิมพ์อยู่ในตัวเอกสาร */
+  const dline = schDate? ('แข่งขันวันที่ '+schDate) : prtDateLine();
   return `<div class="dochd"><img class="dlogo" src="logo-mark74.webp" alt="" onerror="this.remove()"><div class="dt">
       <b>${eventName()}</b><br>
       ${SCOPE==='ALL'? districtName() : groupName(SCOPE)+' · รอบคัดเลือกระดับกลุ่มโรงเรียน'}<br>
-      ${prtDateLine()}
+      ${dline}
     </div><div class="dtag">${tag||''}</div></div>
     <div class="dsub"><span>${act.category? 'หมวดหมู่ : '+act.category : ''}</span>
       <span>รหัสกิจกรรม : ${act.act_id||''}</span></div>`;
@@ -14347,7 +14365,10 @@ function prtSheet(kind, act, pack, pub){
   if(kind==='cover'){
     return `<div class="sheetdoc">
       <h1>เอกสารการแข่งขัน</h1>
-      <div class="meta">${eventName()}<br>${districtName()}<br>${prtDateLine()}</div>
+      <div class="meta">${eventName()}<br>${
+        SCOPE==='ALL'? districtName() : groupName(SCOPE)+' · รอบคัดเลือกระดับกลุ่มโรงเรียน'}${
+        /* ถ้ากิจกรรมนี้มีวันแข่งในตารางแล้ว ใช้วันของกิจกรรมเป็นหลัก ไม่พิมพ์ช่วงวันของงานซ้ำให้สับสน */
+        sc.date? '' : '<br>'+prtDateLine()}</div>
       <hr style="margin:16px 0;border:0;border-top:1px dashed #666">
       <div style="text-align:center;line-height:1.9">
         <div style="font-size:19.3px"><b>หมวดหมู่ :</b> ${act.category||''}</div>
@@ -14384,7 +14405,7 @@ function prtSheet(kind, act, pack, pub){
         <td>${(e.students||[]).map((s,k)=>(k+1)+'. '+stuName(s)+subMark([s.prefix,s.first_name,s.last_name].filter(Boolean).join(' '),'นักเรียน')).join('<br>')||''}</td><td></td></tr>`).join('')}
       ${blanks(ent.length?2:12,5)}</tbody></table>
       <div class="dfoot"><b>กรรมการตัดสิน</b>${prtSignRow()}</div>`;
-    return `<div class="sheetdoc">${prtHead(act,'DOC.1')}${body}</div>`;
+    return `<div class="sheetdoc">${prtHead(act,'DOC.1',sc.date)}${body}</div>`;
   }
 
   if(kind==='doc2'){
@@ -14396,7 +14417,7 @@ function prtSheet(kind, act, pack, pub){
         <td>${(e.coaches||[]).map((c,k)=>(k+1)+'. '+coachName(c)+subMark(coachName(c),'ครูผู้ฝึกสอน')).join('<br>')||''}</td><td></td></tr>`).join('')}
       ${blanks(ent.length?2:12,5)}</tbody></table>
       <div class="dfoot"><b>กรรมการตัดสิน</b>${prtSignRow()}</div>`;
-    return `<div class="sheetdoc">${prtHead(act,'DOC.2')}${body}</div>`;
+    return `<div class="sheetdoc">${prtHead(act,'DOC.2',sc.date)}${body}</div>`;
   }
 
   if(kind==='doc3'){
@@ -14409,7 +14430,7 @@ function prtSheet(kind, act, pack, pub){
       ${rows.map((j,i)=>`<tr><td class="num">${i+1}</td><td>${j.name}</td><td>${j.org}</td><td>${j.role}</td>
         <td></td><td></td><td></td><td></td><td></td></tr>`).join('')}
       ${blanks(Math.max(0,8-rows.length),9)}</tbody></table>`;
-    return `<div class="sheetdoc">${prtHead(act,'DOC.3')}${body}</div>`;
+    return `<div class="sheetdoc">${prtHead(act,'DOC.3',sc.date)}${body}</div>`;
   }
 
   if(kind==='doc4'){
@@ -14427,7 +14448,7 @@ function prtSheet(kind, act, pack, pub){
       <p class="tiny" style="margin-top:8px">เกณฑ์เหรียญ: ร้อยละ 80 ขึ้นไป = ทอง · 70–79.99 = เงิน · 60–69.99 = ทองแดง · ต่ำกว่า 60 = เข้าร่วม
         · ทีมที่ไม่มาแข่งขันให้บันทึกว่า <b>ไม่เข้าร่วมการแข่งขัน</b></p>
       <div class="dfoot"><b>กรรมการตัดสิน</b>${prtSignRow()}</div>`;
-    return `<div class="sheetdoc">${prtHead(act,'DOC.4')}${body}</div>`;
+    return `<div class="sheetdoc">${prtHead(act,'DOC.4',sc.date)}${body}</div>`;
   }
 
   if(kind==='doc5'){
@@ -14453,7 +14474,7 @@ function prtSheet(kind, act, pack, pub){
           * <b>เปลี่ยนตัวหน้างาน</b> ให้เขียนในแถวว่างข้างบน แล้วสแกน QR นี้เพื่อบันทึกกลับเข้าระบบทันที
           ไม่เช่นนั้นชื่อบนเกียรติบัตรจะยังเป็นคนเดิม</p></div>
       <div class="dfoot"><b>กรรมการตัดสิน</b>${prtSignRow()}</div>`;
-    return `<div class="sheetdoc">${prtHead(act,'DOC.5')}${body}</div>`;
+    return `<div class="sheetdoc">${prtHead(act,'DOC.5',sc.date)}${body}</div>`;
   }
 
   if(kind==='doc6'){
@@ -14477,7 +14498,7 @@ function prtSheet(kind, act, pack, pub){
       ${draft? '<p class="tiny" style="margin-top:6px">* เป็นผลที่ระบบคำนวณจากคะแนนกรรมการ ยังไม่ได้ประกาศผลในระบบ ' +
                'ใช้สำหรับให้คณะกรรมการตรวจทานและลงนามก่อนประกาศผลจริง</p>':''}
       <div class="dfoot"><b>กรรมการตัดสิน</b>${prtSignRow()}</div>`;
-    return `<div class="sheetdoc">${prtHead(act,'DOC.6')}${body}</div>`;
+    return `<div class="sheetdoc">${prtHead(act,'DOC.6',sc.date)}${body}</div>`;
   }
 
   if(kind==='attend'){
