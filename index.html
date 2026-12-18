@@ -457,6 +457,8 @@ body[data-view="admin"] .utilbar{display:none}
 .idc .role{position:absolute;left:50%;transform:translateX(-50%);bottom:11mm;background:var(--pri);color:#fff;
   font-size:14.8px;font-weight:600;padding:4px 15px;border-radius:999px;white-space:nowrap}
 .idc .no{position:absolute;left:0;right:0;bottom:4mm;text-align:center;font-size:12.8px;color:#5A4E45}
+/* รายชื่อผู้เข้าแข่งขัน/ครูผู้ฝึกสอน ในหน้าสาธารณะ — บรรทัดละคน ไม่ให้ชื่อยาวดันตาราง */
+.ennm{padding:1px 0;line-height:1.45;overflow-wrap:anywhere}
 /* แถวหัวหมวด (กลุ่มสาระ) ในตารางแข่งขันของโรงเรียน */
 tr.mscat>td{background:var(--line-2);font-weight:700;font-size:13.6px;color:var(--ink-2);
   padding:7px 11px;border-top:1px solid var(--line)}
@@ -9959,6 +9961,26 @@ function renderEntrants(){
     .catch(e=>{ $('#enSub').textContent='โหลดไม่สำเร็จ — '+(e.message||e);
       $('#enBody').innerHTML='<div class="note b"><span>!</span><div>'+qq(e.message||e)+'</div></div>'; });
 }
+/* รายชื่อในคอลัมน์ “ผู้เข้าแข่งขัน / ครูผู้ฝึกสอน” — บรรทัดละคน ตัดช่องว่างซ้ำและแถวว่างทิ้ง
+   รองรับทั้งข้อความล้วนและอ็อบเจกต์ {prefix,name} หรือ {prefix,first_name,last_name} */
+function enNames(list, key, withLevel){
+  const out=[];
+  (list||[]).forEach(x=>{
+    if(x==null) return;
+    let t='', lv='';
+    if(typeof x==='string'){ t=x; }
+    else{
+      t = (key && x[key]) || x.name
+        || ((x.prefix||'')+(x.first_name||'')+' '+(x.last_name||''));
+      if(withLevel) lv=String(x.level||'');
+    }
+    t=String(t).replace(/\s+/g,' ').trim();
+    if(t) out.push({t,lv});
+  });
+  if(!out.length) return '<span class="hint">—</span>';
+  return out.map(v=>`<div class="ennm">${qq(v.t)}${
+    v.lv? ' <span class="hint">'+qq(v.lv)+'</span>':''}</div>`).join('');
+}
 function drawEntrants(){
   if(!ENT) return;
   const where = SCOPE==='ALL' ? 'ระดับเขต — '+districtName() : groupName(SCOPE);
@@ -10020,15 +10042,16 @@ function drawEntrants(){
         <h3 style="min-width:0">${qq(cleanName(s.name||''))}</h3><span class="sp"></span>
         ${s.from?`<span class="pill i">${qq(s.from)}</span>`:''}
         <span class="pill ok">${s.items.length} ทีม</span></div>
-        <div class="cb" style="padding:0;overflow:auto"><table>
-        <thead><tr><th style="width:44px">ที่</th><th>รายการแข่งขัน</th><th>ระดับชั้น</th>
-        ${ENT.detail==='full'?'<th>ผู้เข้าแข่งขัน</th><th>ครูผู้ฝึกสอน</th>':''}</tr></thead><tbody>`+
+        <div class="cb" style="padding:0;overflow:auto"><table style="table-layout:fixed;min-width:760px">
+        <thead><tr><th style="width:40px">ที่</th><th style="width:${ENT.detail==='full'?'32%':'auto'}">รายการแข่งขัน</th>
+        <th style="width:92px">ระดับชั้น</th>
+        ${ENT.detail==='full'?'<th style="width:30%">ผู้เข้าแข่งขัน</th><th style="width:26%">ครูผู้ฝึกสอน</th>':''}</tr></thead><tbody>`+
         s.items.map((it,i)=>`<tr><td class="num" style="color:var(--ink-3)">${i+1}</td>
-          <td><b>${qq(it.a.act_name)}</b><br><span class="hint">${qq(it.a.category||'')}</span></td>
+          <td><b>${qq(it.a.act_name)}</b><div class="hint">${qq(it.a.category||'')}</div></td>
           <td>${qq(it.a.level||'')}</td>`+
           (ENT.detail==='full'
-            ? `<td>${(it.r.students||[]).map(x=>qq(x.name)).join('<br>')||'—'}</td>
-               <td>${(it.r.coaches||[]).map(qq).join('<br>')||'—'}</td>` : '')+'</tr>').join('')+
+            ? `<td>${enNames(it.r.students,'name')}</td>
+               <td>${enNames(it.r.coaches)}</td>` : '')+'</tr>').join('')+
         '</tbody></table></div></div>'; }).join('');
     return;
   }
@@ -10043,14 +10066,18 @@ function drawEntrants(){
         <span class="pill ${n?'ok':'b'}">${n? n+' ทีม':'ยังไม่มีผู้สมัคร'}</span>
         ${ns?`<span class="pill i">${ns} โรงเรียน</span>`:''}</div>`;
     if(rows.length){
-      h+='<div class="cb" style="padding:0;overflow:auto"><table>'+
-         '<thead><tr><th style="width:44px">ที่</th><th>โรงเรียน</th>'+
-         (ENT.detail==='full'?'<th>ผู้เข้าแข่งขัน</th><th>ครูผู้ฝึกสอน</th>':'')+'</tr></thead><tbody>'+
+      h+='<div class="cb" style="padding:0;overflow:auto"><table'+
+         (ENT.detail==='full'?' style="table-layout:fixed;min-width:720px"':'')+'>'+
+         '<thead><tr><th style="width:40px">ที่</th>'+
+         '<th'+(ENT.detail==='full'?' style="width:32%"':'')+'>โรงเรียน</th>'+
+         (ENT.detail==='full'
+           ?'<th style="width:36%">ผู้เข้าแข่งขัน</th><th style="width:28%">ครูผู้ฝึกสอน</th>':'')+
+         '</tr></thead><tbody>'+
         rows.map((r,i)=>`<tr><td class="num" style="color:var(--ink-3)">${i+1}</td>
-          <td><b>${qq(cleanName(r.school||''))}</b>${r.from_group?'<br><span class="hint">'+qq(r.from_group)+'</span>':''}</td>`+
+          <td><b>${qq(cleanName(r.school||''))}</b>${r.from_group?'<div class="hint">'+qq(r.from_group)+'</div>':''}</td>`+
           (ENT.detail==='full'
-            ? `<td>${(r.students||[]).map(s=>qq(s.name)+(s.level?' <span class="hint">'+qq(s.level)+'</span>':'')).join('<br>')||'—'}</td>
-               <td>${(r.coaches||[]).map(qq).join('<br>')||'—'}</td>`
+            ? `<td>${enNames(r.students,'name',true)}</td>
+               <td>${enNames(r.coaches)}</td>`
             : '')+`</tr>`).join('')+'</tbody></table></div>';
     }
     h+='</div>';
