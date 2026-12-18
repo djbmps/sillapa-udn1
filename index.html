@@ -2123,10 +2123,13 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
           <option value="">ทุกรายการ</option>
           <option value="y">เฉพาะรายการที่มีกรรมการแล้ว</option>
           <option value="n">เฉพาะรายการที่ยังไม่มีกรรมการ</option></select>
+        <button class="btn g sm" onclick="jgExport()">⬇️ Excel</button>
+        <button class="btn g sm" onclick="jgPrintDoc()">🖨️ พิมพ์ / PDF</button>
         <button class="btn g sm" onclick="loadJudgeOv(1)">↻ โหลดใหม่</button></div>
         <div class="cb" style="padding:0"><div id="jgOvSum" class="hint" style="padding:10px 14px"></div>
           <div style="overflow:auto;max-height:70vh"><table id="jgOvTbl"></table></div></div></div>
 
+      <div id="jgPrintArea" class="printarea" style="margin-top:14px"></div>
     </section>
 
     <!-- ---------- เปิด-ปิดระบบ & สิทธิ์การพิมพ์ (หลังบ้าน) ---------- -->
@@ -6035,6 +6038,116 @@ function drawJudgeOv(){
     ' ที่นั่ง · แสดง '+list.length+' รายการ';
 }
 
+/* ---------- ส่งออกรายงานคณะกรรมการตัดสิน ----------
+   ใช้ตัวกรองกลุ่มสาระ/สถานะที่เลือกอยู่บนหน้าจอ — เห็นอย่างไรได้อย่างนั้น */
+function jgReportRows(){
+  const J={}; (JUDGES||[]).forEach(j=>J[String(j.judge_id)]=j);
+  const cat=(($('#jgOvCat')||{}).value)||'', st=(($('#jgOvSt')||{}).value)||'';
+  const byAct={}; (JGOV||[]).forEach(a=>{ (byAct[String(a.act_id)]=byAct[String(a.act_id)]||[]).push(a); });
+  let acts=actsOf().slice().sort((a,b)=>
+    String(a.category||'').localeCompare(String(b.category||''),'th')
+    || String(a.act_code||a.act_id).localeCompare(String(b.act_code||b.act_id),'th',{numeric:true}));
+  if(cat) acts=acts.filter(a=>String(a.category||'')===cat);
+  if(st==='y') acts=acts.filter(a=>(byAct[a.act_id]||[]).length);
+  if(st==='n') acts=acts.filter(a=>!(byAct[a.act_id]||[]).length);
+  acts.forEach(a=>{ a._js=(byAct[a.act_id]||[]).slice().sort((x,y)=>
+    (JG_ORDER[x.role]===undefined?2:JG_ORDER[x.role])-(JG_ORDER[y.role]===undefined?2:JG_ORDER[y.role]))
+    .map(r=>Object.assign({}, r, {j:J[String(r.judge_id)]||{}})); });
+  return {acts, J, cat, st, byAct};
+}
+async function jgExport(){
+  const btn=event&&event.currentTarget;
+  const done=btn? btnBusy(btn,'กำลังสร้างไฟล์…') : ()=>{};
+  try{
+    const XL=await loadXlsx();
+    const {acts,J}=jgReportRows();
+    const who=(SCOPE==='ALL'? districtName() : groupName(SCOPE));
+    /* ① มอบหมายรายกิจกรรม */
+    const a1=[['กลุ่มสาระ','รหัสกิจกรรม','รายการแข่งขัน','ระดับชั้น','ลำดับ','คำนำหน้า','ชื่อ-สกุล',
+               'ตำแหน่งในคณะกรรมการ','ตำแหน่ง/วิทยฐานะ','หน่วยงาน / โรงเรียน','โทรศัพท์']];
+    acts.forEach(a=>{
+      if(!a._js.length){ a1.push([a.category||'', a.act_code||a.act_id, cleanTxt(a.act_name||''), a.level||'',
+        '', '', '— ยังไม่ได้มอบหมาย —', '', '', '', '']); return; }
+      a._js.forEach((r,i)=>a1.push([a.category||'', a.act_code||a.act_id, cleanTxt(a.act_name||''), a.level||'',
+        i+1, r.j.prefix||'', cleanTxt(r.j.name||r.judge_id), r.role||'กรรมการ',
+        cleanTxt(r.j.position||''), cleanTxt(r.j.org||''), String(r.j.phone||'').replace(/^'/,'')]));
+    });
+    /* ② ทำเนียบรายชื่อ */
+    const nOf={}; (JGOV||[]).forEach(r=>{ nOf[String(r.judge_id)]=(nOf[String(r.judge_id)]||0)+1; });
+    const a2=[['คำนำหน้า','ชื่อ-สกุล','ตำแหน่ง/วิทยฐานะ','หน่วยงาน / โรงเรียน','กลุ่มสาระที่เชี่ยวชาญ',
+               'โทรศัพท์','อีเมล','สถานะ','จำนวนรายการที่ได้รับมอบหมาย']];
+    (JUDGES||[]).slice().sort((x,y)=>String(x.name||'').localeCompare(String(y.name||''),'th'))
+      .forEach(j=>a2.push([j.prefix||'', cleanTxt(j.name||''), cleanTxt(j.position||''), cleanTxt(j.org||''),
+        j.expertise||'', String(j.phone||'').replace(/^'/,''), j.email||'', j.status||'อนุมัติ',
+        nOf[String(j.judge_id)]||0]));
+    /* ③ สรุปตามกลุ่มสาระ */
+    const sum={};
+    acts.forEach(a=>{ const c=a.category||'อื่น ๆ';
+      const v=sum[c]=sum[c]||{n:0,has:0,seat:0};
+      v.n++; if(a._js.length){ v.has++; v.seat+=a._js.length; } });
+    const a3=[['กลุ่มสาระการเรียนรู้','กิจกรรมทั้งหมด','มอบหมายแล้ว','ยังไม่มีกรรมการ','รวมที่นั่ง']];
+    Object.keys(sum).sort((x,y)=>x.localeCompare(y,'th'))
+      .forEach(c=>a3.push([c, sum[c].n, sum[c].has, sum[c].n-sum[c].has, sum[c].seat]));
+    a3.push(['รวมทุกกลุ่มสาระ', acts.length, acts.filter(a=>a._js.length).length,
+             acts.filter(a=>!a._js.length).length, acts.reduce((n,a)=>n+a._js.length,0)]);
+
+    const wb=XL.utils.book_new();
+    const w1=XL.utils.aoa_to_sheet(a1); w1['!cols']=[{wch:26},{wch:12},{wch:44},{wch:11},{wch:7},{wch:9},{wch:24},{wch:24},{wch:22},{wch:30},{wch:13}];
+    const w2=XL.utils.aoa_to_sheet(a2); w2['!cols']=[{wch:9},{wch:24},{wch:22},{wch:30},{wch:26},{wch:13},{wch:24},{wch:10},{wch:12}];
+    const w3=XL.utils.aoa_to_sheet(a3); w3['!cols']=[{wch:34},{wch:13},{wch:13},{wch:16},{wch:11}];
+    XL.utils.book_append_sheet(wb, w1, 'มอบหมายรายกิจกรรม');
+    XL.utils.book_append_sheet(wb, w2, 'ทำเนียบรายชื่อ');
+    XL.utils.book_append_sheet(wb, w3, 'สรุปตามกลุ่มสาระ');
+    XL.writeFile(wb, 'รายงานคณะกรรมการตัดสิน '+String(who).replace(/[\\/:*?"<>|]/g,'')+'.xlsx');
+    toast('✓ ดาวน์โหลดรายงานแล้ว');
+  }catch(e){ alert(e.message||e); }
+  done();
+}
+/** รายงานคณะกรรมการตัดสินแบบเอกสาร — แยกตามกลุ่มสาระ พร้อมช่องลงนาม */
+function jgPrintDoc(){
+  const box=$('#jgPrintArea'); if(!box) return;
+  const {acts}=jgReportRows();
+  if(!acts.length) return alert('ไม่มีรายการตามเงื่อนไขที่เลือก');
+  const who=(SCOPE==='ALL'? districtName() : groupName(SCOPE));
+  const seats=acts.reduce((n,a)=>n+a._js.length,0), hasN=acts.filter(a=>a._js.length).length;
+  const cats=[...new Set(acts.map(a=>a.category||'อื่น ๆ'))];
+  let h=`<div class="row noprint" style="margin:12px 0 10px">
+      <b>ตัวอย่างรายงานคณะกรรมการตัดสินก่อนพิมพ์</b><span class="sp" style="flex:1"></span>
+      <button class="btn d" onclick="printPanel('jgSheet')">🖨️ พิมพ์ / บันทึก PDF</button>
+      <button class="btn g" onclick="document.getElementById('jgPrintArea').innerHTML=''">ปิด</button></div>
+    <div class="sheetdoc" id="jgSheet">
+      <div class="dochd"><img class="dlogo" src="logo-mark74.webp" alt="" onerror="this.remove()">
+        <div class="dt"><b>${eventName()}</b><br>${qq(who)}<br>${prtDateLine()}</div>
+        <div class="dtag">คณะกรรมการ</div></div>
+      <div class="dline"><b>รายชื่อคณะกรรมการตัดสินการแข่งขัน</b> แยกตามกลุ่มสาระการเรียนรู้</div>
+      <div class="dsub"><span>${cats.length} กลุ่มสาระ · ${acts.length} รายการ · มอบหมายแล้ว ${hasN} รายการ · รวม ${seats} ที่นั่ง</span>
+        <span>พิมพ์เมื่อ ${thDateLong(todayBE())}</span></div>`;
+  cats.forEach((cn,ci)=>{
+    const list=acts.filter(a=>(a.category||'อื่น ๆ')===cn);
+    h+=`<div class="dline" style="margin-top:14px;page-break-inside:avoid">
+        ${ci+1}. <b>${qq(cn)}</b> <span class="tiny">· ${list.length} รายการ</span></div>`;
+    list.forEach(a=>{
+      h+=`<div class="dline" style="margin-top:7px;page-break-inside:avoid;font-weight:600">
+          ${qq(a.act_code? a.act_code+' · ':'')}${qq(cleanTxt(a.act_name||''))}
+          <span class="tiny">${qq(a.level||'')}</span></div>`;
+      if(!a._js.length){ h+=`<div class="tiny" style="margin:2px 0 4px">— ยังไม่ได้มอบหมายคณะกรรมการ —</div>`; return; }
+      h+=`<table class="sm" style="margin-top:3px;width:100%"><thead><tr>
+          <th style="width:36px">ที่</th><th>ชื่อ-สกุล</th><th style="width:170px">ตำแหน่ง/วิทยฐานะ</th>
+          <th>หน่วยงาน / โรงเรียน</th><th style="width:170px">ตำแหน่งในคณะกรรมการ</th></tr></thead><tbody>`+
+        a._js.map((r,i)=>`<tr><td class="num">${i+1}</td>
+          <td>${qq(((r.j.prefix||'')+(r.j.name||'')).trim()||r.judge_id)}</td>
+          <td>${qq(cleanTxt(r.j.position||''))}</td><td>${qq(cleanTxt(r.j.org||''))}</td>
+          <td>${qq(r.role||'กรรมการ')}</td></tr>`).join('')+`</tbody></table>`;
+    });
+  });
+  h+=`<div class="dfoot" style="page-break-inside:avoid">
+      ขอรับรองว่ารายชื่อคณะกรรมการตัดสินการแข่งขันข้างต้นถูกต้อง
+      <div class="sign"><div><div class="ln"></div>${PRT_DOTS}<br>
+        <b>${SCOPE==='ALL'? 'ผู้อำนวยการสำนักงานเขตพื้นที่การศึกษา' : 'ประธานกลุ่มโรงเรียน'}</b></div></div></div>
+    </div>`;
+  box.innerHTML=h;
+  box.scrollIntoView({behavior:'smooth',block:'start'});
+}
 /** ล้างข้อมูลกรรมการของรอบนี้ — ใช้ตอนนำเข้าไฟล์ผิดแล้วอยากเริ่มใหม่
     ล้างได้เฉพาะขอบเขตของตนเอง (กลุ่มล้างของกลุ่ม เขตล้างของเขต) */
 function openJudgeClear(){
