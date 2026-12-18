@@ -457,6 +457,10 @@ body[data-view="admin"] .utilbar{display:none}
 .idc .role{position:absolute;left:50%;transform:translateX(-50%);bottom:11mm;background:var(--pri);color:#fff;
   font-size:14.8px;font-weight:600;padding:4px 15px;border-radius:999px;white-space:nowrap}
 .idc .no{position:absolute;left:0;right:0;bottom:4mm;text-align:center;font-size:12.8px;color:#5A4E45}
+/* แถวหัวหมวด (กลุ่มสาระ) ในตารางแข่งขันของโรงเรียน */
+tr.mscat>td{background:var(--line-2);font-weight:700;font-size:13.6px;color:var(--ink-2);
+  padding:7px 11px;border-top:1px solid var(--line)}
+tr.mscat:first-child>td{border-top:0}
 /* มุมมอง “ทั้งทีม” — แยกบล็อกตามกิจกรรม นักเรียนซ้าย ครูผู้ฝึกสอนขวา */
 .tmblk{border:1px solid var(--line);border-radius:12px;margin:0 11px 12px;overflow:hidden}
 #cdList .tmblk:first-child{margin-top:12px}
@@ -13958,6 +13962,19 @@ function mySchCalc(){
   const days=[...new Set(timed.map(x=>dstr(x.s.date)))].sort();
   return {rows, timed, untimed, days, nAct:rows.length};
 }
+/* จัดรายการเป็นกลุ่มตาม “หมวด” (กลุ่มสาระ) — ใช้ทั้งหน้าจอและหน้าพิมพ์
+   byTime = true ให้เรียงตามเวลาแข่งภายในหมวด (ใช้กับรายการที่มีกำหนดวันแล้ว) */
+function mySchByCat(list, byTime){
+  const m=new Map();
+  (list||[]).forEach(x=>{ const c=String(x.a.category||'').trim()||'ไม่ระบุหมวด';
+    if(!m.has(c)) m.set(c,[]); m.get(c).push(x); });
+  const out=[...m.entries()].map(([cat,items])=>({cat,items}));
+  out.sort((p,q)=>String(p.cat).localeCompare(String(q.cat),'th'));
+  out.forEach(g=>g.items.sort((x,y)=>
+    (byTime? String((x.s&&x.s.start)||'').localeCompare(String((y.s&&y.s.start)||'')) : 0)
+    || String(cleanTxt(x.a.act_name||'')).localeCompare(String(cleanTxt(y.a.act_name||'')),'th')));
+  return out;
+}
 function mySchDraw(){
   const box=$('#mySchBody'), dash=$('#mySchDash');
   if(!box || !MYSCH) return;
@@ -13980,31 +13997,36 @@ function mySchDraw(){
   }
   d.days.forEach(day=>{
     const list=d.timed.filter(x=>dstr(x.s.date)===day);
+    const gs=mySchByCat(list, true);
     h+=`<div class="card" style="margin-bottom:12px"><div class="ch">
         <h3>${qq(thDateLong(day))}</h3><span class="sp"></span>
-        <span class="hint">${list.length} รายการ</span></div>
+        <span class="hint">${gs.length} หมวด · ${list.length} รายการ</span></div>
       <div class="cb" style="padding:0;overflow:auto"><table><thead><tr>
         <th style="width:92px">เวลา</th><th>รายการแข่งขัน</th><th style="width:88px">ระดับชั้น</th>
         <th>สนาม / ห้อง</th><th style="width:76px">นักเรียน</th><th style="width:96px">สถานะ</th>
       </tr></thead><tbody>`+
-      list.map(x=>`<tr><td style="white-space:nowrap"><b>${qq(x.s.start||'')}</b>${
+      gs.map(g=>`<tr class="mscat"><td colspan="6">${qq(g.cat)}<span class="hint"
+            style="font-weight:400"> · ${g.items.length} รายการ</span></td></tr>`+
+        g.items.map(x=>`<tr><td style="white-space:nowrap"><b>${qq(x.s.start||'')}</b>${
           x.s.end? ' <span class="hint">– '+qq(x.s.end)+'</span>':''}</td>
-        <td><b>${qq(cleanTxt(x.a.act_name||x.a.act_id))}</b><div class="hint">${qq(x.a.category||'')}</div></td>
+        <td><b>${qq(cleanTxt(x.a.act_name||x.a.act_id))}</b></td>
         <td>${qq(x.a.level||'')}</td>
         <td>${qq(x.s.vname||x.s.venue||'')}${x.s.room? '<div class="hint">ห้อง '+qq(x.s.room)+'</div>':''}</td>
         <td class="num">${x.stu}</td>
-        <td>${mySchPill(x.s.status)}</td></tr>`).join('')+
+        <td>${mySchPill(x.s.status)}</td></tr>`).join('')).join('')+
       `</tbody></table></div></div>`;
   });
   if(d.untimed.length){
+    const gu=mySchByCat(d.untimed, false);
     h+=`<div class="card"><div class="ch"><h3>ยังไม่มีกำหนดวันแข่งขัน</h3><span class="sp"></span>
-        <span class="hint">${d.untimed.length} รายการ</span></div>
+        <span class="hint">${gu.length} หมวด · ${d.untimed.length} รายการ</span></div>
       <div class="cb" style="padding:0;overflow:auto"><table><thead><tr>
         <th>รายการแข่งขัน</th><th style="width:88px">ระดับชั้น</th><th style="width:76px">นักเรียน</th>
       </tr></thead><tbody>`+
-      d.untimed.map(x=>`<tr><td><b>${qq(cleanTxt(x.a.act_name||x.a.act_id))}</b>
-          <div class="hint">${qq(x.a.category||'')}</div></td>
-        <td>${qq(x.a.level||'')}</td><td class="num">${x.stu}</td></tr>`).join('')+
+      gu.map(g=>`<tr class="mscat"><td colspan="3">${qq(g.cat)}<span class="hint"
+            style="font-weight:400"> · ${g.items.length} รายการ</span></td></tr>`+
+        g.items.map(x=>`<tr><td><b>${qq(cleanTxt(x.a.act_name||x.a.act_id))}</b></td>
+        <td>${qq(x.a.level||'')}</td><td class="num">${x.stu}</td></tr>`).join('')).join('')+
       `</tbody></table></div></div>`;
   }
   box.innerHTML=h;
@@ -14025,25 +14047,31 @@ function mySchPrint(){
     `${qq(who)} · ส่งแข่ง ${d.nAct} รายการ · มีกำหนดแล้ว ${d.timed.length} รายการ`, 'ตารางแข่งขัน');
   d.days.forEach((day,i)=>{
     const list=d.timed.filter(x=>dstr(x.s.date)===day);
-    h+=cmBar(i+1, thDateLong(day), list.length+' รายการ');
+    const gs=mySchByCat(list, true);
+    h+=cmBar(i+1, thDateLong(day), gs.length+' หมวด · '+list.length+' รายการ');
     h+=`<table class="sm" style="margin-top:3px;width:100%;table-layout:fixed"><thead><tr>
         <th style="width:88px">เวลา</th><th>รายการแข่งขัน</th><th style="width:86px">ระดับชั้น</th>
         <th style="width:26%">สนาม / ห้อง</th><th style="width:62px">นักเรียน</th></tr></thead><tbody>`+
-      list.map((x,k)=>`<tr${k%2? ' style="background:#FAF7F4"':''}>
+      gs.map(g=>`<tr><td colspan="5" style="background:#F1E9E2;font-weight:700">${qq(g.cat)}
+          · ${g.items.length} รายการ</td></tr>`+
+        g.items.map((x,k)=>`<tr${k%2? ' style="background:#FAF7F4"':''}>
         <td style="white-space:nowrap">${qq(x.s.start||'')}${x.s.end? ' – '+qq(x.s.end):''}</td>
         <td>${qq(cleanTxt(x.a.act_name||x.a.act_id))}</td>
         <td>${qq(x.a.level||'')}</td>
         <td>${qq(x.s.vname||x.s.venue||'')}${x.s.room? ' ห้อง '+qq(x.s.room):''}</td>
-        <td class="num">${x.stu}</td></tr>`).join('')+`</tbody></table>`;
+        <td class="num">${x.stu}</td></tr>`).join('')).join('')+`</tbody></table>`;
   });
   if(d.untimed.length){
-    h+=cmBar(d.days.length+1, 'ยังไม่มีกำหนดวันแข่งขัน', d.untimed.length+' รายการ');
+    const gu=mySchByCat(d.untimed, false);
+    h+=cmBar(d.days.length+1, 'ยังไม่มีกำหนดวันแข่งขัน', gu.length+' หมวด · '+d.untimed.length+' รายการ');
     h+=`<table class="sm" style="margin-top:3px;width:100%;table-layout:fixed"><thead><tr>
         <th style="width:34px">ที่</th><th>รายการแข่งขัน</th><th style="width:86px">ระดับชั้น</th>
-        <th style="width:26%">กลุ่มสาระ</th><th style="width:62px">นักเรียน</th></tr></thead><tbody>`+
-      d.untimed.map((x,k)=>`<tr${k%2? ' style="background:#FAF7F4"':''}><td class="num">${k+1}</td>
+        <th style="width:62px">นักเรียน</th></tr></thead><tbody>`+
+      gu.map(g=>`<tr><td colspan="4" style="background:#F1E9E2;font-weight:700">${qq(g.cat)}
+          · ${g.items.length} รายการ</td></tr>`+
+        g.items.map((x,k)=>`<tr${k%2? ' style="background:#FAF7F4"':''}><td class="num">${k+1}</td>
         <td>${qq(cleanTxt(x.a.act_name||x.a.act_id))}</td><td>${qq(x.a.level||'')}</td>
-        <td>${qq(x.a.category||'')}</td><td class="num">${x.stu}</td></tr>`).join('')+`</tbody></table>`;
+        <td class="num">${x.stu}</td></tr>`).join('')).join('')+`</tbody></table>`;
   }
   h+=`<div class="tiny" style="margin-top:10px">หมายเหตุ · วัน เวลา และสนามแข่งขันอาจเปลี่ยนแปลงได้
       กรุณาตรวจสอบตารางล่าสุดจากหน้าเว็บอีกครั้งก่อนวันแข่งขัน</div></div>`;
