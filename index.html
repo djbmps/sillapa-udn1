@@ -1127,6 +1127,7 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
       <div class="ng" data-sec="doc"><span class="ngh" onclick="togSec(this)">พิมพ์เอกสาร &amp; เกียรติบัตร<i class="cv">▾</i></span><div class="ngb">
         <!-- เอกสารการแข่งขันเป็นงานของกลุ่มโรงเรียน/เขต — โรงเรียนไม่ต้องพิมพ์เอง -->
         <button class="nv" data-p="print" data-role="district_admin,group_admin" data-perm="print"><i>🖨️</i>พิมพ์เอกสารการแข่งขัน</button>
+        <button class="nv" data-p="myschedule" data-role="school"><i>🗓️</i>ตารางแข่งขันของโรงเรียน</button>
         <button class="nv" data-p="screport" data-role="school"><i>📊</i>รายงานผลของโรงเรียน</button>
         <button class="nv" data-p="cert" data-role="school"><i>🎖️</i>ดาวน์โหลดเกียรติบัตร</button>
         <button class="nv" data-p="certadm" data-role="district_admin,group_admin" data-perm="certadm"><i>🎖️</i>ระบบเกียรติบัตร</button>
@@ -1539,6 +1540,17 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
             <span class="sp"></span><span class="hint" id="rpInfo"></span></div>
         </div></div>
       <div id="rpArea" class="printarea"></div>
+    </section>
+
+    <!-- ---------- ตารางแข่งขันของโรงเรียน (บัญชีโรงเรียน) ---------- -->
+    <section class="page" id="p-myschedule">
+      <div class="hd"><div><h2>ตารางแข่งขันของโรงเรียน</h2><p id="mySchSub"></p></div><span class="sp"></span>
+        <button class="btn g sm" onclick="mySchLoad(1)">🔄 โหลดใหม่</button>
+        <button class="btn g sm" onclick="mySchPrint()">🖨️ พิมพ์ / PDF</button></div>
+
+      <div class="grid g3" id="mySchDash" style="margin-bottom:14px"></div>
+      <div id="mySchBody"></div>
+      <div id="mySchPrintArea" class="printarea" style="margin-top:14px"></div>
     </section>
 
     <!-- ---------- รายงานผลของโรงเรียน (บัญชีโรงเรียน) ---------- -->
@@ -4551,7 +4563,7 @@ function canDo(key){ return !!(ME && (ME.own || (ME.perm||[]).indexOf(key)>=0));
 const PERM_LABEL={actedit:'จัดการรายการ & เกณฑ์',entries:'ลงทะเบียนแข่งขัน',score:'บันทึกคะแนนผลการแข่งขัน',
   publish:'ประกาศผล',promote:'โอนตัวแทนเข้าเขต',judges:'คณะกรรมการตัดสิน',
   certadm:'ระบบเกียรติบัตร & คณะกรรมการดำเนินงาน',cards:'บัตรประจำตัว',newsmgr:'ประชาสัมพันธ์',
-  central:'คณะกรรมการกลางกลุ่มสาระ',screport:'รายงานผลของโรงเรียน',
+  central:'คณะกรรมการกลางกลุ่มสาระ',screport:'รายงานผลของโรงเรียน',myschedule:'ตารางแข่งขันของโรงเรียน',
   site:'หน้าเว็บ & แบนเนอร์',print:'พิมพ์เอกสาร',perm:'เปิด-ปิดสิทธิ์การพิมพ์',
   sched:'ตารางแข่งขัน & สนามแข่งขัน'};
 const PERM_PRESET={
@@ -4587,7 +4599,7 @@ const PUBLIC_PAGES=[['home','หน้าแรก'],['acts','รายการ
 
 /** หน้าหลังบ้าน — ต้องเข้าสู่ระบบก่อนเสมอ ผู้ชมทั่วไปเปิดไม่ได้ */
 const ADMIN_PAGES=['dash','actedit','rulesmgr','entries','score','publish','promote','certadm','cards',
-  'judges','judgeapp','perm','season','backup','newsmgr','site','print','groups','admins','submgr','schedmgr','region','staff','order','central','screport'];
+  'judges','judgeapp','perm','season','backup','newsmgr','site','print','groups','admins','submgr','schedmgr','region','staff','order','central','screport','myschedule'];
 /** หน้าไหนต้องใช้สิทธิ์อะไร (ไม่อยู่ในนี้ = เปิดได้ทุกแอดมิน) */
 const PAGE_PERM={actedit:'actedit',rulesmgr:'actedit',entries:'entries',score:'score',publish:'publish',
   promote:'promote',judges:'judges',judgeapp:'judges',certadm:'certadm',cards:'cards',
@@ -9701,6 +9713,8 @@ function go(p){
   if(p==='setup' && ME && ME.role!=='district_admin'){ p='dash'; }
   /* รายงานผลของโรงเรียนเป็นของบัญชีโรงเรียน — ผู้ดูแลกลุ่ม/เขตใช้เมนู “รายงานผลการแข่งขัน” แทน */
   if(p==='screport' && ME && ME.role!=='school'){ p='report'; }
+  /* ตารางแข่งขันของโรงเรียนเป็นของบัญชีโรงเรียน — ผู้ดูแลใช้เมนูตารางแข่งขัน & สนาม */
+  if(p==='myschedule' && ME && ME.role!=='school'){ p='schedmgr'; }
   /* สมัครคณะกรรมการตัดสินมีที่เว็บระดับเขตที่เดียว — ถ้าเปิดจากเว็บกลุ่มให้พาไปเว็บเขตให้เลย
      (เดิมเด้งกลับหน้าแรกเงียบ ๆ ทำให้เหมือนเมนูนี้ใช้ไม่ได้) */
   if(p==='apply' && SCOPE!=='ALL'){
@@ -9823,7 +9837,7 @@ function renderPage(p){
     actedit:renderActEdit, entries:renderEntries, score:renderScore, publish:renderPubBrowse,
     promote:renderPromote, print:renderPrint, setup:renderSetup, results:renderResults, medals:renderMedals,
     sched:renderSched, news:renderNews, docs:renderDocs, site:renderSite, central:renderCentral,
-    screport:renderScReport,
+    screport:renderScReport, myschedule:renderMySched,
     newsmgr:renderNewsMgr, cert:renderCert, certadm:renderCertAdm, cards:renderCards, staff:renderStaff, order:renderOrder,
     judges:renderJudges, perm:renderPerm, season:renderSeason, backup:renderBackup, admins:renderAdmins,
     apply:renderApply, judgeapp:renderJudgeApp,
@@ -13890,6 +13904,149 @@ async function buildReport(){
     alert('สร้างรายงานไม่สำเร็จ — '+(e.message||e));
   }
 }
+/* ============================ ตารางแข่งขันของโรงเรียน (บัญชีโรงเรียน) ============================
+   รวมรายการที่โรงเรียนส่งแข่ง เข้ากับตารางแข่งขันที่กลุ่มประกาศไว้ ให้เห็นว่าแข่งอะไร วันไหน เวลาใด ที่ไหน */
+let MYSCH=null;
+function renderMySched(){
+  const sub=$('#mySchSub');
+  if(sub) sub.textContent = scrMyName()+' · '+groupName(SCOPE);
+  mySchLoad();
+}
+async function mySchLoad(force){
+  const box=$('#mySchBody'), dash=$('#mySchDash');
+  if(!box) return;
+  if(MYSCH && !force){ mySchDraw(); return; }
+  if(dash) dash.innerHTML='';
+  box.innerHTML='<div class="note i" style="margin:12px 0"><span>⏳</span><div>กำลังโหลดตารางแข่งขัน…</div></div>';
+  try{
+    const [mine, q] = await Promise.all([
+      myEntries(!!force).catch(()=>[]),
+      api('queue',{group:entryRound(), token:''}).catch(()=>[])
+    ]);
+    MYSCH={mine:mine||[], q:Array.isArray(q)? q : []};
+    mySchDraw();
+  }catch(e){
+    box.innerHTML='<div class="note b" style="margin:12px 0"><span>!</span><div>โหลดไม่สำเร็จ — '+qq(e.message||e)+'</div></div>';
+  }
+}
+/** จับคู่รายการที่โรงเรียนสมัคร กับแถวในตารางแข่งขัน (เทียบด้วยรหัสกิจกรรม แล้วค่อยเทียบชื่อ+ระดับชั้น) */
+function mySchCalc(){
+  const A={}; (actsOf()||[]).forEach(a=>A[String(a.act_id)]=a);
+  const mineActs=[...new Set((MYSCH.mine||[]).map(e=>String(e.act_id)))];
+  const nStu={}; (MYSCH.mine||[]).forEach(e=>{
+    const k=String(e.act_id); nStu[k]=(nStu[k]||0)+((e.students||[]).length); });
+  const byCode={}, byName={};
+  (MYSCH.q||[]).forEach(r=>{
+    if(r.code!=='' && r.code!=null) byCode[String(r.code)]=r;
+    byName[String(r.act||'').replace(/\s+/g,'')+'|'+String(r.level||'').replace(/\s+/g,'')]=r;
+  });
+  const rows=mineActs.map(id=>{
+    const a=A[id]||{act_id:id};
+    const hit = (a.act_code!=null && byCode[String(a.act_code)])
+      || byName[String(a.act_name||'').replace(/\s+/g,'')+'|'+String(a.level||'').replace(/\s+/g,'')] || null;
+    return {a, s:hit, stu:nStu[id]||0};
+  });
+  const timed=rows.filter(x=>x.s && x.s.date).sort((x,y)=>
+    (x.s.date+' '+(x.s.start||'')).localeCompare(y.s.date+' '+(y.s.start||'')));
+  const untimed=rows.filter(x=>!(x.s && x.s.date)).sort((x,y)=>
+    String(x.a.category||'').localeCompare(String(y.a.category||''),'th')
+    || String(x.a.act_code||'').localeCompare(String(y.a.act_code||''),'th',{numeric:true}));
+  const days=[...new Set(timed.map(x=>dstr(x.s.date)))].sort();
+  return {rows, timed, untimed, days, nAct:rows.length};
+}
+function mySchDraw(){
+  const box=$('#mySchBody'), dash=$('#mySchDash');
+  if(!box || !MYSCH) return;
+  const d=mySchCalc();
+  if(dash) dash.innerHTML=[
+    ['รายการที่ส่งแข่งขัน', d.nAct, 'รายการ'],
+    ['มีกำหนดวันแข่งแล้ว', d.timed.length, d.days.length? d.days.length+' วันแข่งขัน' : '—'],
+    ['ยังไม่มีกำหนด', d.untimed.length, d.untimed.length? 'รอกลุ่มจัดตารางแข่งขัน' : 'ครบทุกรายการแล้ว']
+  ].map(([l,v,sub],i)=>`<div class="stat s${(i%4)+1}"><div class="l">${l}</div>
+      <div class="v">${Number(v).toLocaleString('th-TH')}</div><div class="s">${qq(sub)}</div></div>`).join('');
+
+  if(!d.nAct){
+    box.innerHTML='<div class="note i"><span>📝</span><div>โรงเรียนยังไม่ได้ส่งทีมเข้าแข่งขัน — เมื่อสมัครแล้วตารางจะขึ้นที่นี่</div></div>';
+    return;
+  }
+  let h='';
+  if(!d.timed.length){
+    h+='<div class="note w"><span>🗓️</span><div><b>ยังไม่มีตารางแข่งขันของรายการที่โรงเรียนส่ง</b>'
+      +'<div class="hint" style="margin-top:4px">กลุ่มโรงเรียนอาจยังไม่ได้จัดตาราง หรือยังไม่ได้เปิดเผยตารางบนหน้าเว็บ</div></div></div>';
+  }
+  d.days.forEach(day=>{
+    const list=d.timed.filter(x=>dstr(x.s.date)===day);
+    h+=`<div class="card" style="margin-bottom:12px"><div class="ch">
+        <h3>${qq(thDateLong(day))}</h3><span class="sp"></span>
+        <span class="hint">${list.length} รายการ</span></div>
+      <div class="cb" style="padding:0;overflow:auto"><table><thead><tr>
+        <th style="width:92px">เวลา</th><th>รายการแข่งขัน</th><th style="width:88px">ระดับชั้น</th>
+        <th>สนาม / ห้อง</th><th style="width:76px">นักเรียน</th><th style="width:96px">สถานะ</th>
+      </tr></thead><tbody>`+
+      list.map(x=>`<tr><td style="white-space:nowrap"><b>${qq(x.s.start||'')}</b>${
+          x.s.end? ' <span class="hint">– '+qq(x.s.end)+'</span>':''}</td>
+        <td><b>${qq(cleanTxt(x.a.act_name||x.a.act_id))}</b><div class="hint">${qq(x.a.category||'')}</div></td>
+        <td>${qq(x.a.level||'')}</td>
+        <td>${qq(x.s.vname||x.s.venue||'')}${x.s.room? '<div class="hint">ห้อง '+qq(x.s.room)+'</div>':''}</td>
+        <td class="num">${x.stu}</td>
+        <td>${mySchPill(x.s.status)}</td></tr>`).join('')+
+      `</tbody></table></div></div>`;
+  });
+  if(d.untimed.length){
+    h+=`<div class="card"><div class="ch"><h3>ยังไม่มีกำหนดวันแข่งขัน</h3><span class="sp"></span>
+        <span class="hint">${d.untimed.length} รายการ</span></div>
+      <div class="cb" style="padding:0;overflow:auto"><table><thead><tr>
+        <th>รายการแข่งขัน</th><th style="width:88px">ระดับชั้น</th><th style="width:76px">นักเรียน</th>
+      </tr></thead><tbody>`+
+      d.untimed.map(x=>`<tr><td><b>${qq(cleanTxt(x.a.act_name||x.a.act_id))}</b>
+          <div class="hint">${qq(x.a.category||'')}</div></td>
+        <td>${qq(x.a.level||'')}</td><td class="num">${x.stu}</td></tr>`).join('')+
+      `</tbody></table></div></div>`;
+  }
+  box.innerHTML=h;
+}
+function mySchPill(st){
+  const t=String(st||'รอแข่งขัน');
+  const c = t==='แข่งเสร็จแล้ว'? 'ok' : (t==='กำลังแข่งขัน'? 'i' : (t==='เลื่อน'||t==='งด'? 'b' : 'w'));
+  return `<span class="pill ${c}">${qq(t)}</span>`;
+}
+/** ใบตารางแข่งขันของโรงเรียน สำหรับพิมพ์แจกครูผู้ฝึกสอน */
+function mySchPrint(){
+  const box=$('#mySchPrintArea'); if(!box || !MYSCH) return;
+  const d=mySchCalc();
+  if(!d.nAct) return alert('โรงเรียนยังไม่ได้ส่งทีมเข้าแข่งขัน');
+  const who=scrMyName();
+  let h=cmDocHead('mySchPrintArea','mySchSheet','ตารางแข่งขันของโรงเรียน',
+    '<b>ตารางแข่งขันของโรงเรียน</b> เรียงตามวันและเวลาแข่งขัน',
+    `${qq(who)} · ส่งแข่ง ${d.nAct} รายการ · มีกำหนดแล้ว ${d.timed.length} รายการ`, 'ตารางแข่งขัน');
+  d.days.forEach((day,i)=>{
+    const list=d.timed.filter(x=>dstr(x.s.date)===day);
+    h+=cmBar(i+1, thDateLong(day), list.length+' รายการ');
+    h+=`<table class="sm" style="margin-top:3px;width:100%;table-layout:fixed"><thead><tr>
+        <th style="width:88px">เวลา</th><th>รายการแข่งขัน</th><th style="width:86px">ระดับชั้น</th>
+        <th style="width:26%">สนาม / ห้อง</th><th style="width:62px">นักเรียน</th></tr></thead><tbody>`+
+      list.map((x,k)=>`<tr${k%2? ' style="background:#FAF7F4"':''}>
+        <td style="white-space:nowrap">${qq(x.s.start||'')}${x.s.end? ' – '+qq(x.s.end):''}</td>
+        <td>${qq(cleanTxt(x.a.act_name||x.a.act_id))}</td>
+        <td>${qq(x.a.level||'')}</td>
+        <td>${qq(x.s.vname||x.s.venue||'')}${x.s.room? ' ห้อง '+qq(x.s.room):''}</td>
+        <td class="num">${x.stu}</td></tr>`).join('')+`</tbody></table>`;
+  });
+  if(d.untimed.length){
+    h+=cmBar(d.days.length+1, 'ยังไม่มีกำหนดวันแข่งขัน', d.untimed.length+' รายการ');
+    h+=`<table class="sm" style="margin-top:3px;width:100%;table-layout:fixed"><thead><tr>
+        <th style="width:34px">ที่</th><th>รายการแข่งขัน</th><th style="width:86px">ระดับชั้น</th>
+        <th style="width:26%">กลุ่มสาระ</th><th style="width:62px">นักเรียน</th></tr></thead><tbody>`+
+      d.untimed.map((x,k)=>`<tr${k%2? ' style="background:#FAF7F4"':''}><td class="num">${k+1}</td>
+        <td>${qq(cleanTxt(x.a.act_name||x.a.act_id))}</td><td>${qq(x.a.level||'')}</td>
+        <td>${qq(x.a.category||'')}</td><td class="num">${x.stu}</td></tr>`).join('')+`</tbody></table>`;
+  }
+  h+=`<div class="tiny" style="margin-top:10px">หมายเหตุ · วัน เวลา และสนามแข่งขันอาจเปลี่ยนแปลงได้
+      กรุณาตรวจสอบตารางล่าสุดจากหน้าเว็บอีกครั้งก่อนวันแข่งขัน</div></div>`;
+  box.innerHTML=h;
+  box.scrollIntoView({behavior:'smooth',block:'start'});
+}
+
 /* ============================ รายงานผลของโรงเรียน (บัญชีโรงเรียน) ============================
    รวมผลการแข่งขันของโรงเรียนตนเองในรอบคัดเลือกของกลุ่ม และรายการที่ได้เป็นตัวแทนไปแข่งระดับเขต
    ใช้เส้นทางสาธารณะ (token:'') เพื่อดึงผลของรอบระดับเขตได้ด้วย                                */
