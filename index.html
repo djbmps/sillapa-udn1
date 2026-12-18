@@ -2057,6 +2057,7 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
       <div class="hd"><div><h2>คณะกรรมการตัดสิน</h2><p id="jgSub"></p></div>
         <span class="sp"></span>
         <button class="btn g" onclick="openJudgeImport()">📥 นำเข้ารายชื่อจาก Excel</button>
+        <button class="btn g" onclick="openJudgeClear()">🗑️ ล้างข้อมูล</button>
         <button class="btn" onclick="newJudge()">+ เพิ่มกรรมการ</button></div>
       <!-- อธิบายว่ารายชื่อในทำเนียบมาจากไหน — เดิมหน้าว่างแล้วไม่รู้ว่าต้องทำอะไรต่อ -->
       <div id="jgNote" style="margin-bottom:14px"></div>
@@ -2986,7 +2987,7 @@ const DEMO_PERM={saveActivity:'actedit',deleteActivity:'actedit',saveCriteria:'a
   saveStaff:'certadm',deleteStaff:'certadm',saveCertTemplate:'certadm',saveCertConfig:'certadm',
   saveCardTemplate:'cards',savePersonPhoto:'cards',saveNews:'newsmgr',deleteNews:'newsmgr',
   saveDocument:'newsmgr',deleteDocument:'newsmgr',saveSiteSettings:'site',savePermConfig:'perm',
-  saveJudgeAssign:'judges',deleteJudgeAssign:'judges',
+  saveJudgeAssign:'judges',deleteJudgeAssign:'judges',clearJudges:'judges',
   saveCriteriaDoc:'actedit',deleteCriteriaDoc:'actedit',confirmScores:'score',
   printPack:'print',resetPromotion:'promote',savePromoteWindow:'promote',promoteBatch:'promote',
   reopenScores:'publish',
@@ -6034,6 +6035,40 @@ function drawJudgeOv(){
     ' ที่นั่ง · แสดง '+list.length+' รายการ';
 }
 
+/** ล้างข้อมูลกรรมการของรอบนี้ — ใช้ตอนนำเข้าไฟล์ผิดแล้วอยากเริ่มใหม่
+    ล้างได้เฉพาะขอบเขตของตนเอง (กลุ่มล้างของกลุ่ม เขตล้างของเขต) */
+function openJudgeClear(){
+  if(!ME) return alert('กรุณาเข้าสู่ระบบก่อน');
+  const who = (SCOPE==='ALL')? districtName() : groupName(SCOPE);
+  const nA=(JGOV||[]).length, nJ=(JUDGES||[]).length;
+  openModal('ล้างข้อมูลคณะกรรมการตัดสิน',
+    `<div class="note b" style="margin-bottom:12px"><span>⚠️</span><div>
+       ล้างเฉพาะข้อมูลของ <b>${qq(who)}</b> เท่านั้น · <b>ทำแล้วย้อนกลับไม่ได้</b>
+       <div class="hint" style="margin-top:4px">ขณะนี้มีการมอบหมาย ${nA} ที่นั่ง · รายชื่อกรรมการ ${nJ} คน</div></div></div>
+     <div class="fld"><label>ต้องการล้างแค่ไหน</label>
+       <select id="jc_mode">
+         <option value="assign">① ล้างเฉพาะการมอบหมายเข้ารายการแข่งขัน — คงรายชื่อกรรมการไว้</option>
+         <option value="all">② ล้างทั้งหมด — การมอบหมาย + รายชื่อกรรมการ</option>
+       </select></div>
+     <div class="hint" id="jc_tip" style="margin:-6px 0 12px"></div>
+     <div class="fld" style="margin-bottom:0"><label>พิมพ์คำว่า <b>ล้างข้อมูล</b> เพื่อยืนยัน</label>
+       <input id="jc_ok" placeholder="ล้างข้อมูล"></div>`,
+    async()=>{
+      if(($('#jc_ok').value||'').trim()!=='ล้างข้อมูล')
+        throw new Error('กรุณาพิมพ์คำว่า ล้างข้อมูล ให้ถูกต้องเพื่อยืนยัน');
+      const mode=$('#jc_mode').value;
+      const r=await api('clearJudges',{mode:mode, scope:SCOPE});
+      JGOV=[]; if(mode==='all') JUDGES=[];
+      renderJudges(); loadJudgeOv(1);
+      alert('ล้างข้อมูลแล้ว\nการมอบหมาย '+(r.assign||0)+' ที่นั่ง'+
+        (mode==='all'? '\nรายชื่อกรรมการ '+(r.judges||0)+' คน' : '\n(รายชื่อกรรมการยังอยู่ครบ)'));
+    }, '🗑️ ล้างข้อมูล');
+  const tip=()=>{ const e=$('#jc_tip'); if(!e) return;
+    e.innerHTML = $('#jc_mode').value==='all'
+      ? 'ลบทั้งรายชื่อกรรมการและการมอบหมายของระดับนี้ · ต้องนำเข้าไฟล์หรือเพิ่มรายชื่อใหม่ทั้งหมด'
+      : 'ลบเฉพาะว่าใครตัดสินรายการไหน · รายชื่อกรรมการยังอยู่ นำไปมอบหมายใหม่ได้ทันที'; };
+  const sel=$('#jc_mode'); if(sel){ sel.onchange=tip; } tip();
+}
 /* ---------- แก้ไขคณะกรรมการของรายการแข่งขันจากตารางภาพรวมได้เลย ----------
    ผู้ดูแลกลุ่มโรงเรียนใช้ได้เหมือนผู้ดูแลเขต (ขอบเขตถูกบังคับที่ฝั่งเซิร์ฟเวอร์ให้เป็นของกลุ่มตนเอง) */
 let JOV_ACT='';
