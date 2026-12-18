@@ -1271,7 +1271,7 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
     <!-- ---------- ผู้เข้าแข่งขัน (หน้าเว็บสาธารณะ) ---------- -->
     <section class="page" id="p-entrants">
       <div class="hd"><div><h2>ผู้เข้าแข่งขัน</h2><p id="enSub"></p></div></div>
-      <div class="grid g4" id="enStat" style="margin-bottom:12px"></div>
+      <div class="grid g3" id="enStat" style="margin-bottom:12px"></div>
       <div class="row" style="margin-bottom:12px">
         <input id="enQ" placeholder="ค้นชื่อรายการ โรงเรียน หรือชื่อผู้เข้าแข่งขัน…" oninput="drawEntrants()"
                style="flex:1;min-width:230px;padding:9px 13px;border:1px solid var(--line);border-radius:10px">
@@ -9965,7 +9965,6 @@ function drawEntrants(){
   $('#enSub').textContent = where+' · ข้อมูล ณ '+String(ENT.serverTime||'').slice(0,16);
   /* การ์ดสรุปกดได้ — แต่ละใบสลับมุมมองของรายชื่อด้านล่าง */
   $('#enStat').innerHTML=[
-    ['ทีมที่สมัคร',ENT.teams,'ทีม','act','ดูแยกตามรายการแข่งขัน'],
     ['รายการที่มีผู้สมัคร',ENT.acts,'จาก '+actsOf().length+' รายการ','act','ดูแยกตามรายการแข่งขัน'],
     ['โรงเรียนที่ส่งเข้าแข่ง',ENT.schools,'โรงเรียน','school','ดูแยกตามโรงเรียน'],
     ['นักเรียนที่เข้าแข่งขัน',ENT.students,'คน','','']]
