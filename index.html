@@ -2123,6 +2123,9 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
           <option value="">ทุกรายการ</option>
           <option value="y">เฉพาะรายการที่มีกรรมการแล้ว</option>
           <option value="n">เฉพาะรายการที่ยังไม่มีกรรมการ</option></select>
+        <label class="hint" style="display:flex;gap:6px;align-items:center;cursor:pointer">
+          <input type="checkbox" id="jgOnlyEnt" checked onchange="drawJudgeOv()" style="width:16px;height:16px">
+          เฉพาะรายการที่มีผู้สมัคร</label>
         <button class="btn g sm" onclick="jgExport()">⬇️ Excel</button>
         <button class="btn g sm" onclick="jgPrintDoc()">🖨️ พิมพ์ / PDF</button>
         <button class="btn g sm" onclick="loadJudgeOv(1)">↻ โหลดใหม่</button></div>
@@ -5969,11 +5972,20 @@ function renderJudges(pre){
     $('#jgSub').textContent=(SCOPE==='ALL'?'ระดับเขต':groupName(SCOPE))+' · '+JUDGES.length+' คน';
     drawJudges(); fillJAssignSelects(); renderJAssign(); jgDrawNote();
     JGOV=null; loadJudgeOv(1);
+    /* จำนวนทีมที่สมัครรายกิจกรรม — ใช้กรองให้เหลือเฉพาะรายการที่มีการแข่งขันจริง */
+    api('entryStats',{group:entryRound()}).then(r=>{ window.__JGENT=(r&&r.byAct)||{}; drawJudgeOv(); })
+      .catch(()=>{ window.__JGENT=null; });
   }).catch(e=>{ $('#jgSub').textContent='โหลดไม่สำเร็จ: '+e.message; });
 }
 /* ---------- ภาพรวมการมอบหมาย แยกตามกลุ่มสาระและกิจกรรม ----------
    ดูได้ทั้งหน้าว่ารายการไหนมีกรรมการครบแล้ว รายการไหนยังว่าง */
 let JGOV=null;
+/** ติ๊ก “เฉพาะรายการที่มีผู้สมัคร” อยู่หรือไม่ (ถ้ายังไม่มีข้อมูลจำนวนผู้สมัคร ถือว่าไม่กรอง) */
+function jgOnlyEnt(){ return !!(($('#jgOnlyEnt')||{}).checked) && !!window.__JGENT; }
+function jgHasEnt(actId){
+  const m=window.__JGENT; if(!m) return true;
+  return Number(m[String(actId)]||0)>0;
+}
 function loadJudgeOv(force){
   const box=$('#jgOvTbl'); if(!box) return;
   if(JGOV && !force) return drawJudgeOv();
@@ -6006,6 +6018,7 @@ function drawJudgeOv(){
   if(cat) list=list.filter(a=>String(a.category||'')===cat);
   if(st==='y') list=list.filter(a=>(byAct[a.act_id]||[]).length);
   if(st==='n') list=list.filter(a=>!(byAct[a.act_id]||[]).length);
+  if(jgOnlyEnt()) list=list.filter(a=>jgHasEnt(a.act_id));
 
   const head=['รายการแข่งขัน','กรรมการ','รายชื่อคณะกรรมการตัดสิน','จัดการ'];
   let last=null, html='';
@@ -6035,7 +6048,8 @@ function drawJudgeOv(){
   tbl(box, head, html || `<tr><td colspan="${head.length}" style="padding:22px;text-align:center;color:var(--ink-3)">ไม่มีรายการตามเงื่อนไขที่เลือก</td></tr>`);
   const done=acts.filter(a=>(byAct[a.act_id]||[]).length).length;
   $('#jgOvSum').innerHTML='มอบหมายแล้ว <b>'+done+'</b> จาก '+acts.length+' รายการ · รวม '+JGOV.length+
-    ' ที่นั่ง · แสดง '+list.length+' รายการ';
+    ' ที่นั่ง · แสดง '+list.length+' รายการ'+
+    (jgOnlyEnt()? ' <span class="pill i">เฉพาะรายการที่มีผู้สมัคร</span>' : '');
 }
 
 /* ---------- ส่งออกรายงานคณะกรรมการตัดสิน ----------
@@ -6055,6 +6069,7 @@ function jgReportRows(){
   if(cat) acts=acts.filter(a=>String(a.category||'')===cat);
   if(st==='y') acts=acts.filter(a=>(byAct[a.act_id]||[]).length);
   if(st==='n') acts=acts.filter(a=>!(byAct[a.act_id]||[]).length);
+  if(jgOnlyEnt()) acts=acts.filter(a=>jgHasEnt(a.act_id));
   acts.forEach(a=>{ a._js=(byAct[a.act_id]||[]).slice().sort((x,y)=>
     (JG_ORDER[x.role]===undefined?2:JG_ORDER[x.role])-(JG_ORDER[y.role]===undefined?2:JG_ORDER[y.role]))
     .map(r=>Object.assign({}, r, {j:J[String(r.judge_id)]||{}})); });
@@ -6128,24 +6143,32 @@ async function jgPrintDoc(){
         <div class="dt"><b>${eventName()}</b><br>${qq(who)}<br>${prtDateLine()}</div>
         <div class="dtag">คณะกรรมการ</div></div>
       <div class="dline"><b>รายชื่อคณะกรรมการตัดสินการแข่งขัน</b> แยกตามกลุ่มสาระการเรียนรู้</div>
-      <div class="dsub"><span>${cats.length} กลุ่มสาระ · ${acts.length} รายการ · มอบหมายแล้ว ${hasN} รายการ · รวม ${seats} ที่นั่ง</span>
+      <div class="dsub"><span>${cats.length} กลุ่มสาระ · ${acts.length} รายการ · มอบหมายแล้ว ${hasN} รายการ · รวม ${seats} ที่นั่ง${
+        jgOnlyEnt()? ' · เฉพาะรายการที่มีผู้สมัคร' : ''}</span>
         <span>พิมพ์เมื่อ ${thDateLong(todayBE())}</span></div>`;
+  let nAct=0;
   cats.forEach((cn,ci)=>{
     const list=acts.filter(a=>(a.category||'อื่น ๆ')===cn);
-    h+=`<div class="dline" style="margin-top:14px;page-break-inside:avoid">
-        ${ci+1}. <b>${qq(cn)}</b> <span class="tiny">· ${list.length} รายการ</span></div>`;
+    h+=`<div style="margin-top:15px;padding:5px 9px;background:#F2EAE2;border-left:4px solid #8A3A12;
+          border-radius:4px;font-size:15.3px;font-weight:700;page-break-after:avoid">
+        ${ci+1}. ${qq(cn)} <span style="font-weight:400;font-size:12.8px;color:#6B5A4E">· ${list.length} รายการ</span></div>`;
     list.forEach(a=>{
-      h+=`<div class="dline" style="margin-top:7px;page-break-inside:avoid;font-weight:600">
-          ${qq(a.act_code? a.act_code+' · ':'')}${qq(cleanTxt(a.act_name||''))}
-          <span class="tiny">${qq(a.level||'')}</span></div>`;
+      nAct++;
+      h+=`<div style="margin-top:9px;font-size:14.3px;font-weight:700;page-break-after:avoid">
+          ${nAct}) ${qq(cleanTxt(a.act_name||''))}
+          <span style="font-weight:400">${qq(a.level||'')}</span>
+          <span style="font-weight:400;font-size:12.3px;color:#6B5A4E">· รหัส ${qq(a.act_code||a.act_id)}</span></div>`;
       if(!a._js.length){ h+=`<div class="tiny" style="margin:2px 0 4px">— ยังไม่ได้มอบหมายคณะกรรมการ —</div>`; return; }
-      h+=`<table class="sm" style="margin-top:3px;width:100%"><thead><tr>
-          <th style="width:36px">ที่</th><th>ชื่อ-สกุล</th><th style="width:170px">ตำแหน่ง/วิทยฐานะ</th>
-          <th>หน่วยงาน / โรงเรียน</th><th style="width:170px">ตำแหน่งในคณะกรรมการ</th></tr></thead><tbody>`+
-        a._js.map((r,i)=>`<tr><td class="num">${i+1}</td>
-          <td>${qq(((r.j.prefix||'')+(r.j.name||'')).trim()||r.judge_id)}</td>
+      h+=`<table class="sm" style="margin-top:3px;width:100%;table-layout:fixed"><thead><tr>
+          <th style="width:30px">ที่</th>
+          <th style="width:30%">ชื่อ-สกุล</th>
+          <th style="width:17%">ตำแหน่ง/วิทยฐานะ</th>
+          <th>หน่วยงาน / โรงเรียน</th>
+          <th style="width:21%">ตำแหน่งในคณะกรรมการ</th></tr></thead><tbody>`+
+        a._js.map((r,i)=>`<tr${i%2? ' style="background:#FAF7F4"':''}><td class="num">${i+1}</td>
+          <td style="white-space:nowrap">${qq(((r.j.prefix||'')+(r.j.name||'')).trim()||r.judge_id)}</td>
           <td>${qq(cleanTxt(r.j.position||''))}</td><td>${qq(cleanTxt(r.j.org||''))}</td>
-          <td>${qq(r.role||'กรรมการ')}</td></tr>`).join('')+`</tbody></table>`;
+          <td style="white-space:nowrap">${qq(r.role||'กรรมการ')}</td></tr>`).join('')+`</tbody></table>`;
     });
   });
   h+=`<div class="dfoot" style="page-break-inside:avoid">
