@@ -1124,12 +1124,16 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
         <button class="nv" data-p="report" data-role="district_admin,group_admin" data-perm="publish"><i>📊</i>รายงานผลการแข่งขัน</button>
       </div></div>
 
-      <div class="ng" data-sec="doc"><span class="ngh" onclick="togSec(this)">พิมพ์เอกสาร &amp; เกียรติบัตร<i class="cv">▾</i></span><div class="ngb">
-        <!-- เอกสารการแข่งขันเป็นงานของกลุ่มโรงเรียน/เขต — โรงเรียนไม่ต้องพิมพ์เอง -->
-        <button class="nv" data-p="print" data-role="district_admin,group_admin" data-perm="print"><i>🖨️</i>พิมพ์เอกสารการแข่งขัน</button>
+      <!-- หมวดของบัญชีโรงเรียนโดยเฉพาะ — แยกออกมาให้หาง่าย ไม่ปนกับงานของกลุ่ม/เขต -->
+      <div class="ng" data-sec="sch"><span class="ngh" onclick="togSec(this)">ของโรงเรียน<i class="cv">▾</i></span><div class="ngb">
         <button class="nv" data-p="myschedule" data-role="school"><i>🗓️</i>ตารางแข่งขันของโรงเรียน</button>
         <button class="nv" data-p="screport" data-role="school"><i>📊</i>รายงานผลของโรงเรียน</button>
         <button class="nv" data-p="cert" data-role="school"><i>🎖️</i>ดาวน์โหลดเกียรติบัตร</button>
+      </div></div>
+
+      <div class="ng" data-sec="doc"><span class="ngh" onclick="togSec(this)">พิมพ์เอกสาร &amp; เกียรติบัตร<i class="cv">▾</i></span><div class="ngb">
+        <!-- เอกสารการแข่งขันเป็นงานของกลุ่มโรงเรียน/เขต — โรงเรียนไม่ต้องพิมพ์เอง -->
+        <button class="nv" data-p="print" data-role="district_admin,group_admin" data-perm="print"><i>🖨️</i>พิมพ์เอกสารการแข่งขัน</button>
         <button class="nv" data-p="certadm" data-role="district_admin,group_admin" data-perm="certadm"><i>🎖️</i>ระบบเกียรติบัตร</button>
       </div></div>
 
