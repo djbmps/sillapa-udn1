@@ -10313,8 +10313,12 @@ function drawActEdit(){
     }).join(''));
 }
 let mSaveFn=()=>{};
-function openModal(title,html,fn){ $('#mTitle').textContent=title; $('#mBody').innerHTML=html;
-  mSaveFn=fn; $('#mOk').style.display=''; $('#modal').classList.add('on'); }
+function openModal(title,html,fn,okLabel){ $('#mTitle').textContent=title; $('#mBody').innerHTML=html;
+  mSaveFn=fn; const ok=$('#mOk');
+  /* ปุ่มยืนยันเปลี่ยนคำได้ตามงาน เช่น “นำเข้ารายชื่อ” หรือ “ล้างข้อมูล” — ไม่ใส่ = “บันทึก” ตามเดิม */
+  ok.textContent = okLabel || 'บันทึก';
+  ok.className = /ล้าง|ลบ/.test(String(okLabel||'')) ? 'btn d' : 'btn';
+  ok.style.display=''; $('#modal').classList.add('on'); }
 function closeModal(){ $('#modal').classList.remove('on');
   const bx=document.querySelector('#modal .box'); if(bx) bx.classList.remove('wide'); }
 /* กดบันทึกในหน้าต่างย่อย — ขึ้น “กำลังบันทึก…” ทันที กันกดซ้ำ แล้วคืนสภาพเมื่อเสร็จ */
