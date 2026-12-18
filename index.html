@@ -2669,9 +2669,12 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
       </div></div>
 
       <div class="card"><div class="ch"><h3 id="stTblTitle">บัญชีรายชื่อ</h3><span class="sp"></span>
+        <button class="btn g sm" onclick="stExport()">⬇️ Excel</button>
+        <button class="btn g sm" onclick="stPrintDoc()">🖨️ พิมพ์ / PDF</button>
         <button class="btn g sm" onclick="clearStaffGroup()">🗑️ ล้างรายชื่อในคณะนี้</button></div>
         <div class="cb" style="padding:0;overflow:auto"><table id="stTbl"></table></div></div>
 
+      <div id="stPrintArea" class="printarea" style="margin-top:14px"></div>
     </section>
 
     <!-- ---------- คณะกรรมการกลางรายกลุ่มสาระ (หลังบ้าน) ----------
@@ -2681,7 +2684,8 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
       <div class="hd"><div><h2>คณะกรรมการกลางกลุ่มสาระ</h2><p id="cnSub"></p></div><span class="sp"></span>
         <button class="btn g sm" onclick="cnTemplate()">⬇️ เทมเพลต Excel</button>
         <button class="btn g sm" onclick="openStaffImport('central')">📥 นำเข้ารายชื่อจากไฟล์</button>
-        <button class="btn g sm" onclick="cnPrint()">📄 พิมพ์บัญชีรายชื่อ</button></div>
+        <button class="btn g sm" onclick="cnExport()">⬇️ Excel</button>
+        <button class="btn g sm" onclick="cnPrint()">🖨️ พิมพ์ / PDF</button></div>
 
       <div class="card" style="margin-bottom:14px"><div class="cb">
         <div class="row">
@@ -6052,6 +6056,146 @@ function drawJudgeOv(){
     (jgOnlyEnt()? ' <span class="pill i">เฉพาะรายการที่มีผู้สมัคร</span>' : '');
 }
 
+/* ============================ รายงานคณะกรรมการ (รูปแบบกลาง) ============================
+   ใช้ร่วมกันทุกคณะ — กรรมการตัดสิน · คณะกรรมการดำเนินงาน · คณะกรรมการกลางกลุ่มสาระ
+   เพื่อให้หน้าตาเอกสารเหมือนกันหมด                                                        */
+function cmDocHead(boxId, sheetId, docTitle, lineText, subLeft, tag){
+  const who=(SCOPE==='ALL'? districtName() : groupName(SCOPE));
+  return `<div class="row noprint" style="margin:12px 0 10px">
+      <b>ตัวอย่าง${qq(docTitle)}ก่อนพิมพ์</b><span class="sp" style="flex:1"></span>
+      <button class="btn d" onclick="printPanel('${sheetId}')">🖨️ พิมพ์ / บันทึก PDF</button>
+      <button class="btn g" onclick="document.getElementById('${boxId}').innerHTML=''">ปิด</button></div>
+    <div class="sheetdoc" id="${sheetId}">
+      <div class="dochd"><img class="dlogo" src="logo-mark74.webp" alt="" onerror="this.remove()">
+        <div class="dt"><b>${eventName()}</b><br>${qq(who)}<br>${prtDateLine()}</div>
+        <div class="dtag">${qq(tag||'คณะกรรมการ')}</div></div>
+      <div class="dline">${lineText}</div>
+      <div class="dsub"><span>${subLeft}</span><span>พิมพ์เมื่อ ${thDateLong(todayBE())}</span></div>`;
+}
+function cmBar(no, name, note){
+  return `<div style="margin-top:15px;padding:5px 9px;background:#F2EAE2;border-left:4px solid #8A3A12;
+      border-radius:4px;font-size:15.3px;font-weight:700;page-break-after:avoid">
+      ${no}. ${qq(name)}${note? ' <span style="font-weight:400;font-size:12.8px;color:#6B5A4E">· '+qq(note)+'</span>':''}</div>`;
+}
+function cmItem(no, name, extra, note){
+  return `<div style="margin-top:9px;font-size:14.3px;font-weight:700;page-break-after:avoid">
+      ${no}) ${qq(name)}${extra? ' <span style="font-weight:400">'+qq(extra)+'</span>':''}${
+      note? ' <span style="font-weight:400;font-size:12.3px;color:#6B5A4E">· '+qq(note)+'</span>':''}</div>`;
+}
+/** ตารางรายชื่อมาตรฐาน — ชื่อ-สกุลและบทบาทอยู่บรรทัดเดียวเสมอ */
+function cmTable(rows, roleHead){
+  if(!rows.length) return `<div class="tiny" style="margin:2px 0 4px">— ยังไม่มีรายชื่อ —</div>`;
+  return `<table class="sm" style="margin-top:3px;width:100%;table-layout:fixed"><thead><tr>
+      <th style="width:30px">ที่</th><th style="width:30%">ชื่อ-สกุล</th>
+      <th style="width:17%">ตำแหน่ง/วิทยฐานะ</th><th>หน่วยงาน / โรงเรียน</th>
+      <th style="width:21%">${qq(roleHead||'ตำแหน่งในคณะกรรมการ')}</th></tr></thead><tbody>`+
+    rows.map((r,i)=>`<tr${i%2? ' style="background:#FAF7F4"':''}><td class="num">${i+1}</td>
+      <td style="white-space:nowrap">${qq(r.name||'')}</td>
+      <td>${qq(cleanTxt(r.position||''))}</td><td>${qq(cleanTxt(r.org||''))}</td>
+      <td style="white-space:nowrap">${qq(r.role||'')}</td></tr>`).join('')+`</tbody></table>`;
+}
+function cmFoot(text){
+  return `<div class="dfoot" style="page-break-inside:avoid">${qq(text)}
+      <div class="sign"><div><div class="ln"></div>${PRT_DOTS}<br>
+        <b>${SCOPE==='ALL'? 'ผู้อำนวยการสำนักงานเขตพื้นที่การศึกษา' : 'ประธานกลุ่มโรงเรียน'}</b></div></div></div>
+    </div>`;
+}
+function cmStaffRows(list){
+  return list.slice().sort((a,b)=>(Number(a.seq)||0)-(Number(b.seq)||0))
+    .map(x=>({name:((x.prefix||'')+(x.name||'')).trim(), position:x.position||'', org:x.org||'', role:x.role||'กรรมการ'}));
+}
+
+/* ---------- รายงานคณะกรรมการดำเนินงาน ---------- */
+function stReportData(){
+  const all=(window.__STAFF||[]).filter(x=>String(x.unit||'')!==CENTRAL_UNIT);
+  const units=[...new Set(all.map(x=>String(x.unit||'')))]
+    .sort((a,b)=>a===''?-1:(b===''?1:a.localeCompare(b,'th')));
+  return units.map(u=>{
+    const inU=all.filter(x=>String(x.unit||'')===u);
+    const duties=dutyNamesOf(u).filter(d=>inU.some(x=>String(x.duty||'')===d));
+    inU.forEach(x=>{ const d=String(x.duty||'').trim(); if(d && duties.indexOf(d)<0) duties.push(d); });
+    return {unit:u, label:unitLabel(u), duties:duties.map(d=>({name:d, rows:inU.filter(x=>String(x.duty||'')===d)}))};
+  }).filter(u=>u.duties.length);
+}
+function stPrintDoc(){
+  const box=$('#stPrintArea'); if(!box) return;
+  const data=stReportData();
+  if(!data.length) return alert('ยังไม่มีรายชื่อคณะกรรมการดำเนินงาน');
+  const nC=data.reduce((n,u)=>n+u.duties.length,0);
+  const nP=data.reduce((n,u)=>n+u.duties.reduce((m,d)=>m+d.rows.length,0),0);
+  let h=cmDocHead('stPrintArea','stSheet','รายงานคณะกรรมการดำเนินงาน',
+    '<b>รายชื่อคณะกรรมการดำเนินงาน</b> แยกตามชุด/จุดแข่งขันและคณะ',
+    `${data.length} ชุด · ${nC} คณะ · รวม ${nP} คน`, 'คณะกรรมการ');
+  let n=0;
+  data.forEach((u,ui)=>{
+    h+=cmBar(ui+1, u.label, u.duties.length+' คณะ');
+    u.duties.forEach(d=>{ n++;
+      const rows=cmStaffRows(d.rows);
+      h+=cmItem(n, d.name, '', rows.length+' คน')+cmTable(rows,'บทบาทในคณะ');
+    });
+  });
+  h+=cmFoot('ขอรับรองว่ารายชื่อคณะกรรมการดำเนินงานข้างต้นถูกต้อง');
+  box.innerHTML=h; box.scrollIntoView({behavior:'smooth',block:'start'});
+}
+async function stExport(){
+  const btn=event&&event.currentTarget;
+  const done=btn? btnBusy(btn,'กำลังสร้างไฟล์…') : ()=>{};
+  try{
+    const XL=await loadXlsx();
+    const data=stReportData();
+    if(!data.length) throw new Error('ยังไม่มีรายชื่อคณะกรรมการดำเนินงาน');
+    const a1=[['ชุด / จุดแข่งขัน','คณะกรรมการ','ลำดับ','คำนำหน้า','ชื่อ-สกุล','ตำแหน่ง/วิทยฐานะ','หน่วยงาน / โรงเรียน','บทบาทในคณะ']];
+    const a2=[['ชุด / จุดแข่งขัน','คณะกรรมการ','จำนวนคน','ประธานคณะ']];
+    data.forEach(u=>u.duties.forEach(d=>{
+      const list=d.rows.slice().sort((a,b)=>(Number(a.seq)||0)-(Number(b.seq)||0));
+      list.forEach((x,i)=>a1.push([u.label, d.name, i+1, x.prefix||'', cleanTxt(x.name||''),
+        cleanTxt(x.position||''), cleanTxt(x.org||''), x.role||'กรรมการ']));
+      const ch=list.find(x=>String(x.role||'')==='ประธานกรรมการ');
+      a2.push([u.label, d.name, list.length, ch? cleanTxt(((ch.prefix||'')+(ch.name||''))) : '— ยังไม่มีประธาน —']);
+    }));
+    const wb=XL.utils.book_new();
+    const w1=XL.utils.aoa_to_sheet(a1); w1['!cols']=[{wch:26},{wch:36},{wch:7},{wch:9},{wch:26},{wch:22},{wch:30},{wch:24}];
+    const w2=XL.utils.aoa_to_sheet(a2); w2['!cols']=[{wch:26},{wch:36},{wch:10},{wch:28}];
+    XL.utils.book_append_sheet(wb, w1, 'รายชื่อรายคณะ');
+    XL.utils.book_append_sheet(wb, w2, 'สรุปตามคณะ');
+    const who=(SCOPE==='ALL'? 'เขต' : groupName(SCOPE)).replace(/[\\/:*?"<>|]/g,'');
+    XL.writeFile(wb, 'รายงานคณะกรรมการดำเนินงาน '+who+'.xlsx');
+    toast('✓ ดาวน์โหลดรายงานแล้ว');
+  }catch(e){ alert(e.message||e); }
+  done();
+}
+
+/* ---------- ส่งออกรายงานคณะกรรมการกลางกลุ่มสาระ ---------- */
+async function cnExport(){
+  const btn=event&&event.currentTarget;
+  const done=btn? btnBusy(btn,'กำลังสร้างไฟล์…') : ()=>{};
+  try{
+    const XL=await loadXlsx();
+    const cats=cnCats().filter(c=>cnRows(c).length);
+    if(!cats.length) throw new Error('ยังไม่มีรายชื่อคณะกรรมการกลาง');
+    const A=actsOf()||[];
+    const a1=[['กลุ่มสาระการเรียนรู้','ลำดับ','คำนำหน้า','ชื่อ-สกุล','ตำแหน่ง/วิทยฐานะ','หน่วยงาน / โรงเรียน','บทบาทในคณะ']];
+    const a2=[['กลุ่มสาระการเรียนรู้','จำนวนกิจกรรม','จำนวนกรรมการกลาง','ประธานคณะ']];
+    cats.forEach(c=>{
+      const r=cnRows(c);
+      r.forEach((x,i)=>a1.push([c, i+1, x.prefix||'', cleanTxt(x.name||''),
+        cleanTxt(x.position||''), cleanTxt(x.org||''), x.role||'กรรมการ']));
+      const ch=r.find(x=>String(x.role||'')==='ประธานกรรมการ');
+      a2.push([c, A.filter(a=>String(a.category||'')===c).length, r.length,
+        ch? cleanTxt(((ch.prefix||'')+(ch.name||''))) : '— ยังไม่มีประธาน —']);
+    });
+    const wb=XL.utils.book_new();
+    const w1=XL.utils.aoa_to_sheet(a1); w1['!cols']=[{wch:36},{wch:7},{wch:9},{wch:26},{wch:22},{wch:30},{wch:24}];
+    const w2=XL.utils.aoa_to_sheet(a2); w2['!cols']=[{wch:36},{wch:14},{wch:18},{wch:28}];
+    XL.utils.book_append_sheet(wb, w1, 'รายชื่อรายกลุ่มสาระ');
+    XL.utils.book_append_sheet(wb, w2, 'สรุปตามกลุ่มสาระ');
+    const who=(SCOPE==='ALL'? 'เขต' : groupName(SCOPE)).replace(/[\\/:*?"<>|]/g,'');
+    XL.writeFile(wb, 'รายงานคณะกรรมการกลางกลุ่มสาระ '+who+'.xlsx');
+    toast('✓ ดาวน์โหลดรายงานแล้ว');
+  }catch(e){ alert(e.message||e); }
+  done();
+}
+
 /* ---------- ส่งออกรายงานคณะกรรมการตัดสิน ----------
    ใช้ตัวกรองกลุ่มสาระ/สถานะที่เลือกอยู่บนหน้าจอ — เห็นอย่างไรได้อย่างนั้น */
 /** กันกดส่งออกก่อนข้อมูลมอบหมายจะโหลดเสร็จ — รายงานจะได้ไม่ว่างเปล่า */
@@ -9271,36 +9415,16 @@ function cnPrint(){
   const box=$('#cnPrintArea'); if(!box) return;
   const cats=cnCats().filter(c=>cnRows(c).length);
   if(!cats.length) return alert('ยังไม่มีรายชื่อคณะกรรมการกลาง จึงยังพิมพ์ไม่ได้ค่ะ');
-  const who=(SCOPE==='ALL'? districtName() : groupName(SCOPE));
+  const A=actsOf()||[];
   const tot=cats.reduce((a,c)=>a+cnRows(c).length,0);
-  let h=`<div class="row noprint" style="margin:12px 0 10px">
-      <b>ตัวอย่างบัญชีรายชื่อคณะกรรมการกลางก่อนพิมพ์</b><span class="sp" style="flex:1"></span>
-      <button class="btn d" onclick="window.print()">🖨️ พิมพ์ / บันทึก PDF</button>
-      <button class="btn g" onclick="document.getElementById('cnPrintArea').innerHTML=''">ปิด</button></div>
-    <div class="sheetdoc">
-      <div class="dochd"><img class="dlogo" src="logo-mark74.webp" alt="" onerror="this.remove()">
-        <div class="dt"><b>${eventName()}</b><br>${qq(who)}<br>${prtDateLine()}</div>
-        <div class="dtag">คณะกรรมการกลาง</div></div>
-      <div class="dline"><b>บัญชีรายชื่อคณะกรรมการกลาง</b> แยกตามกลุ่มสาระการเรียนรู้</div>
-      <div class="dsub"><span>${cats.length} กลุ่มสาระ · รวม ${tot} คน</span>
-        <span>พิมพ์เมื่อ ${thDateLong(todayBE())}</span></div>`;
-  cats.forEach((c,gi)=>{
-    const r=cnRows(c);
-    h+=`<div class="dline" style="margin-top:16px;page-break-inside:avoid">
-        ${gi+1}. <b>${qq(c)}</b> <span class="tiny">· ${r.length} คน</span></div>
-      <table class="sm" style="margin-top:4px;width:100%"><thead><tr>
-        <th style="width:34px">ที่</th><th>ชื่อ-สกุล</th><th>ตำแหน่ง</th>
-        <th>หน่วยงาน</th><th style="width:170px">บทบาทในคณะ</th></tr></thead><tbody>`+
-      r.map((x,i)=>`<tr><td class="num">${i+1}</td>
-        <td>${qq((x.prefix||'')+(x.name||''))}</td><td>${qq(x.position||'')}</td>
-        <td>${qq(cleanName(x.org||''))}</td><td>${qq(x.role||'กรรมการ')}</td></tr>`).join('')+
-      `</tbody></table>`;
+  let h=cmDocHead('cnPrintArea','cnSheet','รายงานคณะกรรมการกลาง',
+    '<b>รายชื่อคณะกรรมการกลาง</b> แยกตามกลุ่มสาระการเรียนรู้',
+    `${cats.length} กลุ่มสาระ · รวม ${tot} คน`, 'คณะกรรมการกลาง');
+  cats.forEach((c,ci)=>{
+    const r=cnRows(c), nAct=A.filter(a=>String(a.category||'')===c).length;
+    h+=cmBar(ci+1, c, nAct+' กิจกรรม · '+r.length+' คน')+cmTable(cmStaffRows(r),'บทบาทในคณะ');
   });
-  h+=`<div class="dfoot" style="page-break-inside:avoid">
-      ขอรับรองว่ารายชื่อคณะกรรมการกลางข้างต้นถูกต้อง
-      <div class="sign"><div><div class="ln"></div>${PRT_DOTS}<br>
-        <b>${SCOPE==='ALL'? 'ผู้อำนวยการสำนักงานเขตพื้นที่การศึกษา' : 'ประธานกลุ่มโรงเรียน'}</b></div></div></div>
-    </div>`;
+  h+=cmFoot('ขอรับรองว่ารายชื่อคณะกรรมการกลางข้างต้นถูกต้อง');
   box.innerHTML=h;
   box.scrollIntoView({behavior:'smooth',block:'start'});
 }
