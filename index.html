@@ -553,6 +553,15 @@ table.cmtb th,table.cmtb td{white-space:nowrap}
 table.cmtb th.w,table.cmtb td.w{white-space:normal;width:100%;overflow-wrap:anywhere}
 /* ตารางอธิบายหัวข้อประเมินบนใบให้คะแนน — ข้อความชิดซ้ายและไม่ตัดคำกลางบรรทัด */
 .sheetdoc table.legend td{text-align:left;vertical-align:top;line-height:1.45}
+/* ตารางลงเวลาปฏิบัติราชการ (DOC.3) — 9 คอลัมน์บน A4 แนวตั้ง
+   ล็อกสัดส่วนคอลัมน์ บีบช่องไฟ และเว้นความสูงแถวไว้ให้เซ็นชื่อได้จริง */
+.sheetdoc table.tmsheet{table-layout:fixed;font-size:12.3px}
+.sheetdoc table.tmsheet th,.sheetdoc table.tmsheet td{padding:3px 4px;line-height:1.35;
+  vertical-align:middle;overflow-wrap:break-word}
+.sheetdoc table.tmsheet thead th{text-align:center;font-size:11.8px;line-height:1.3}
+.sheetdoc table.tmsheet tbody td{height:11mm}
+.sheetdoc table.tmsheet tbody td:nth-child(2),
+.sheetdoc table.tmsheet tbody td:nth-child(3){text-align:left}
 .sheetdoc table.legend{page-break-inside:avoid}
 .sheetdoc .tiny{font-size:11.8px;color:#333}
 .sheetdoc .num{text-align:center}
@@ -6066,7 +6075,7 @@ function drawJudgeOv(){
     /* รายชื่อแบบมีลำดับ อ่านง่ายกว่าเดิม — ชื่อหนา ตำแหน่งในคณะเป็นป้าย หน่วยงานอยู่บรรทัดรอง */
     const names=rows.map((r,i)=>{ const j=J[String(r.judge_id)]||{};
       return `<div style="padding:2px 0${i? ';border-top:1px dashed var(--line-2)':''}">
-        <span style="color:var(--ink-3)">${i+1}.</span> <b>${j.name? judgeName(j) : qq(r.judge_id)}</b>
+        <span style="color:var(--ink-3)">${i+1}.</span> <b>${j.name? qq(judgeName(j)) : qq(r.judge_id)}</b>
         <span class="pill i" style="margin-left:4px">${qq(r.role||'กรรมการ')}</span>
         ${j.org? '<div class="hint" style="margin-left:17px">'+qq(cleanName(j.org))+'</div>':''}</div>`;
     }).join('');
@@ -6679,7 +6688,7 @@ function fillJAssignSelects(){
   if(ac) ac.textContent = (cat? 'กลุ่มสาระ '+cat+' · ' : 'ทุกกลุ่มสาระ · ')+acts.length+' รายการให้เลือก';
   const sj=$('#jaJudge');
   sj.innerHTML = JUDGES.length
-    ? JUDGES.map(j=>`<option value="${j.judge_id}">${judgeName(j)}${j.org? ' · '+cleanTxt(j.org):''}</option>`).join('')
+    ? JUDGES.map(j=>`<option value="${qq(j.judge_id)}">${qq(judgeName(j))}${j.org? ' · '+cleanTxt(j.org):''}</option>`).join('')
     : '<option value="">— ยังไม่มีรายชื่อกรรมการ —</option>';
   const sr=$('#jaRole');
   /* ที่นั่งซ้ำได้ (กรรมการ 3 คน) จึงไม่ตัดตัวเลือกที่ใช้ไปแล้วออก */
@@ -6697,7 +6706,7 @@ function renderJAssign(pre){
     tbl($('#jaTbl'),['กรรมการ','ตำแหน่งในคณะกรรมการ','หน่วยงาน / โรงเรียน',''],
       JASSIGN.map(a=>{
         const j=JUDGES.find(x=>String(x.judge_id)===String(a.judge_id))||{};
-        return `<tr><td><b>${j.name? judgeName(j) : qq(a.judge_id)}</b></td><td>${cleanTxt(a.role||'กรรมการ')}</td>
+        return `<tr><td><b>${j.name? qq(judgeName(j)) : qq(a.judge_id)}</b></td><td>${cleanTxt(a.role||'กรรมการ')}</td>
           <td>${cleanTxt(j.org||'')}</td>
           <td style="white-space:nowrap"><button class="btn g sm" onclick="delJAssign('${a.id}')">ถอน</button></td></tr>`;
       }).join(''));
@@ -6721,17 +6730,17 @@ async function delJAssign(id){
     ใส่ให้เฉพาะกรณีที่ชื่อยังไม่มีคำนำหน้านำอยู่ จะได้ไม่ซ้ำซ้อน */
 function judgeName(j){
   const p=String((j&&j.prefix)||'').trim();
-  let n=cleanTxt(String((j&&j.name)||'')).replace(/\s+/g,' ').trim();
+  let n=cleanRaw(String((j&&j.name)||'')).replace(/\s+/g,' ').trim();
   if(p){
     /* ข้อมูลเก่าบางแถวถูกบันทึกซ้ำจนคำนำหน้าติดมาหลายชั้น เช่น “นางนางสมศรี” — ตัดให้เหลือชุดเดียว */
     while(n.indexOf(p)===0 && n.length>p.length) n=n.slice(p.length).trim();
-    return cleanTxt((p+n).trim());
+    return (p+n).trim();
   }
   /* ไม่มีคอลัมน์คำนำหน้า — เดาจากคำนำหน้ามาตรฐานที่นำหน้าชื่ออยู่ แล้วตัดส่วนที่ซ้ำทิ้ง */
   const hit=(typeof OPT_PREFIX_ADULT!=='undefined'? OPT_PREFIX_ADULT : [])
     .filter(x=>n.indexOf(x)===0).sort((a,b)=>b.length-a.length)[0];
   if(hit){ while(n.indexOf(hit)===0 && n.length>hit.length) n=n.slice(hit.length).trim();
-    return cleanTxt((hit+n).trim()); }
+    return (hit+n).trim(); }
   return n;
 }
 /** ชื่อ-สกุลล้วน ไม่มีคำนำหน้า — ใช้กับไฟล์ Excel ที่แยกคอลัมน์คำนำหน้าไว้ต่างหาก */
@@ -6789,7 +6798,7 @@ function drawJudges(){
       ${open? '<div style="overflow:auto"><table>'+
         '<thead><tr>'+head.map(h=>`<th>${h}</th>`).join('')+'</tr></thead><tbody>'+
         list.map(j=>{ const i=JUDGES.indexOf(j);
-          return `<tr><td><b>${judgeName(j)}</b></td><td>${cleanTxt(j.position||'')}</td>
+          return `<tr><td><b>${qq(judgeName(j))}</b></td><td>${cleanTxt(j.position||'')}</td>
             <td>${cleanTxt(j.org||'')}</td><td>${qq(j.phone||'')}</td>
             <td>${qq(j.status||'อนุมัติ')}</td>
             <td>${j.photo_url?'✅':'<span style="color:var(--bad)">ยังไม่มี</span>'}</td>
@@ -15054,13 +15063,23 @@ function prtSheet(kind, act, pack, pub){
   if(kind==='doc3'){
     const js=prtJudges(act,pack);
     const rows=js.length? js : JUDGE_SEATS.map(r=>({name:'',org:'',role:r}));
+    /* ตารางลงเวลา 9 คอลัมน์บนกระดาษ A4 แนวตั้ง — กำหนดสัดส่วนเป็น % แบบ table-layout:fixed
+       ไม่งั้นคอลัมน์ชื่อ-สกุลกับสังกัดจะเหลือที่นิดเดียวแล้วตัดคำเละ
+       หัวตารางจับคู่ เวลา+ลายมือชื่อ ไว้ใต้หัวข้อ มา/กลับ ให้อ่านง่ายขึ้น */
     body=`<div class="dline">เอกสารการลงเวลาปฏิบัติราชการของกรรมการตัดสินการแข่งขัน <b>${title}</b></div>
-      <table class="sm"><thead><tr><th style="width:36px">ลำดับ</th><th>ชื่อ-สกุล</th><th>สังกัด</th>
-        <th style="width:110px">ตำแหน่ง</th><th style="width:62px">เวลามา</th><th style="width:96px">ลายเซ็น</th>
-        <th style="width:62px">เวลากลับ</th><th style="width:96px">ลายเซ็น</th><th style="width:120px">ลงชื่อตัวบรรจง</th></tr></thead><tbody>
-      ${rows.map((j,i)=>`<tr><td class="num">${i+1}</td><td>${j.name}</td><td>${j.org}</td><td>${j.role}</td>
-        <td></td><td></td><td></td><td></td><td></td></tr>`).join('')}
-      ${blanks(Math.max(0,8-rows.length),9)}</tbody></table>`;
+      <table class="sm tmsheet"><thead>
+        <tr><th rowspan="2" style="width:5%">ลำดับ</th>
+            <th rowspan="2" style="width:25%">ชื่อ-สกุล</th>
+            <th rowspan="2" style="width:24%">สังกัด</th>
+            <th rowspan="2" style="width:14%">ตำแหน่งในคณะกรรมการ</th>
+            <th colspan="2" style="width:16%">มาปฏิบัติหน้าที่</th>
+            <th colspan="2" style="width:16%">เสร็จสิ้นการปฏิบัติหน้าที่</th></tr>
+        <tr><th style="width:7%">เวลา</th><th style="width:9%">ลายมือชื่อ</th>
+            <th style="width:7%">เวลา</th><th style="width:9%">ลายมือชื่อ</th></tr></thead><tbody>
+      ${rows.map((j,i)=>`<tr><td class="num">${i+1}</td><td>${qq(j.name)}</td>
+        <td>${cleanName(j.org||'')}</td><td>${qq(j.role)}</td>
+        <td></td><td></td><td></td><td></td></tr>`).join('')}
+      ${blanks(Math.max(0,8-rows.length),8)}</tbody></table>`;
     return `<div class="sheetdoc">${prtHead(act,'DOC.3',sc.date)}${body}</div>`;
   }
 
