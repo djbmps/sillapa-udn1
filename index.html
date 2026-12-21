@@ -6020,8 +6020,10 @@ function renderJudges(pre){
     drawJudges(); fillJAssignSelects(); renderJAssign(); jgDrawNote();
     JGOV=null; loadJudgeOv(1);
     /* จำนวนทีมที่สมัครรายกิจกรรม — ใช้กรองให้เหลือเฉพาะรายการที่มีการแข่งขันจริง */
-    api('entryStats',{group:entryRound()}).then(r=>{ window.__JGENT=(r&&r.byAct)||{}; drawJudgeOv(); })
-      .catch(()=>{ window.__JGENT=null; });
+    api('entryStats',{group:entryRound()})
+      .then(r=>{ window.__JGENT=(r&&r.byAct)||{}; drawJudgeOv(); })
+      .catch(()=>{ window.__JGENT=null; })
+      .then(()=>{ window.__JGENTR=entryRound(); });   /* ใช้แคชร่วมกับหน้าบันทึกคะแนน */
   }).catch(e=>{ $('#jgSub').textContent='โหลดไม่สำเร็จ: '+e.message; });
 }
 /* ---------- ภาพรวมการมอบหมาย แยกตามกลุ่มสาระและกิจกรรม ----------
@@ -11707,13 +11709,14 @@ function scToggleMode(){ /* ยกเลิกการสลับโหมด�
     หน้าบันทึกคะแนนใช้ค่านี้กรองให้เหลือเฉพาะรายการที่มีการแข่งขันจริง */
 function scEnsureEnt(after){
   const g=entryRound();
-  if(window.__JGENT && window.__JGENTR===g){ if(after) after(); return; }
+  /* โหลดของรอบนี้ไปแล้ว (สำเร็จหรือไม่ก็ตาม) — ห้ามเรียก after ซ้ำ ไม่งั้นวนไม่รู้จบ */
+  if(window.__JGENTR===g) return;
   if(window.__JGENTQ) return;                       /* กำลังโหลดอยู่ อย่ายิงซ้ำ */
   window.__JGENTQ=1;
   api('entryStats',{group:g})
-    .then(r=>{ window.__JGENT=(r&&r.byAct)||{}; window.__JGENTR=g; })
+    .then(r=>{ window.__JGENT=(r&&r.byAct)||{}; })
     .catch(()=>{ window.__JGENT=null; })
-    .then(()=>{ window.__JGENTQ=0; if(after) after(); });
+    .then(()=>{ window.__JGENTQ=0; window.__JGENTR=g; if(after) after(); });
 }
 /** รายการที่หน้าบันทึกคะแนนควรแสดง — เปิดอยู่ และมีทีมสมัครแล้วอย่างน้อย 1 ทีม */
 function scActs(){
