@@ -11703,10 +11703,26 @@ const SC_SUM_JUDGE='SUM', SC_SUM_CRIT='TOTAL';
    แล้วเจ้าหน้าที่คีย์เฉพาะคะแนนรวมเข้าระบบ (ยกเลิกโหมดคีย์แยกรายกรรมการแล้ว) */
 function scTotalMode(){ return true; }
 function scToggleMode(){ /* ยกเลิกการสลับโหมดแล้ว */ }
+/** จำนวนทีมที่สมัครรายกิจกรรม (ใช้ร่วมกับหน้าคณะกรรมการตัดสิน) — โหลดครั้งเดียวต่อรอบ
+    หน้าบันทึกคะแนนใช้ค่านี้กรองให้เหลือเฉพาะรายการที่มีการแข่งขันจริง */
+function scEnsureEnt(after){
+  const g=entryRound();
+  if(window.__JGENT && window.__JGENTR===g){ if(after) after(); return; }
+  if(window.__JGENTQ) return;                       /* กำลังโหลดอยู่ อย่ายิงซ้ำ */
+  window.__JGENTQ=1;
+  api('entryStats',{group:g})
+    .then(r=>{ window.__JGENT=(r&&r.byAct)||{}; window.__JGENTR=g; })
+    .catch(()=>{ window.__JGENT=null; })
+    .then(()=>{ window.__JGENTQ=0; if(after) after(); });
+}
+/** รายการที่หน้าบันทึกคะแนนควรแสดง — เปิดอยู่ และมีทีมสมัครแล้วอย่างน้อย 1 ทีม */
+function scActs(){
+  return (actsOf()||[]).filter(a=>String(a.status||'เปิด')!=='ปิด').filter(a=>jgHasEnt(a.act_id));
+}
 /** ช่องเลือกกลุ่มสาระของหน้าบันทึกคะแนน */
 function scFillCats(){
   const cs=$('#scCat'); if(!cs) return;
-  const A=(actsOf()||[]).filter(a=>String(a.status||'เปิด')!=='ปิด');
+  const A=scActs();
   const n={}; A.forEach(a=>{ const c=a.category||'อื่น ๆ'; n[c]=(n[c]||0)+1; });
   const keep=cs.value;
   cs.innerHTML='<option value="">ทุกกลุ่มสาระ ('+A.length+' รายการ)</option>'+
@@ -11720,7 +11736,7 @@ function scFillActs(){
   const as=$('#scAct'); if(!as) return;
   const cat=String((($('#scCat')||{}).value)||'');
   const q=String((($('#scQ')||{}).value)||'').trim().toLowerCase();
-  const A=(actsOf()||[]).filter(a=>String(a.status||'เปิด')!=='ปิด')
+  const A=scActs()
     .filter(a=>!cat || String(a.category||'อื่น ๆ')===cat)
     .filter(a=>!q || (String(a.act_code||'')+' '+String(a.act_name||'')+' '+String(a.level||'')).toLowerCase().indexOf(q)>=0)
     .sort((x,y)=>String(x.act_code||x.act_id).localeCompare(String(y.act_code||y.act_id),'th',{numeric:true}));
@@ -11731,7 +11747,10 @@ function scFillActs(){
   /* กรองจนเหลือรายการเดียว เลือกให้เลย */
   else if(A.length===1) as.value=A[0].act_id;
   const h=$('#scPickHint');
-  if(h) h.innerHTML = (cat||q)? 'พบ <b>'+A.length+'</b> รายการตามตัวกรอง' : '';
+  if(h) h.innerHTML = !window.__JGENT
+    ? '<span style="opacity:.8">กำลังตรวจสอบรายการที่มีผู้สมัคร…</span>'
+    : ((cat||q)? 'พบ <b>'+A.length+'</b> รายการตามตัวกรอง · '
+        : '')+'แสดงเฉพาะ<b>รายการที่มีการแข่งขัน</b> (มีทีมสมัครแล้ว) รวม <b>'+scActs().length+'</b> รายการ';
 }
 function scClearFilter(){
   const c=$('#scCat'); if(c) c.value='';
@@ -11740,6 +11759,8 @@ function scClearFilter(){
 }
 function renderScore(){
   resFillGroups();          /* กล่องนำเข้าผลจาก Excel ย้ายมาอยู่หน้านี้แล้ว */
+  /* ต้องรู้จำนวนผู้สมัครก่อน จึงจะกรองให้เหลือเฉพาะรายการที่มีการแข่งขันได้ */
+  scEnsureEnt(()=>{ if(PAGE==='score'){ scFillCats(); renderScore(); } });
   if(!$('#scCat').options.length) scFillCats();
   const actId=$('#scAct').value;
   const act=(DB.activities||[]).find(a=>a.act_id===actId);
@@ -11832,31 +11853,60 @@ function renderScoreTotal(actId, act){
     /* คอลัมน์ “กลุ่มโรงเรียน” มีความหมายเฉพาะรอบระดับเขต (บอกว่าตัวแทนมาจากกลุ่มไหน)
        รอบของกลุ่มเองทุกทีมอยู่กลุ่มเดียวกันอยู่แล้ว จึงไม่ต้องมีคอลัมน์นี้ให้เปลืองที่ */
     const dist=(SCOPE==='ALL');
-    tbl($('#scTbl'), dist? ['ที่','โรงเรียน','กลุ่มโรงเรียน','คะแนนรวม','เหรียญ','อันดับ']
-                         : ['ที่','โรงเรียน','คะแนนรวม','เหรียญ','อันดับ'],
+    tbl($('#scTbl'), dist? ['ที่','โรงเรียน','กลุ่มโรงเรียน','คะแนนรวม','เหรียญ','อันดับ','ไม่เข้าร่วม']
+                         : ['ที่','โรงเรียน','คะแนนรวม','เหรียญ','อันดับ','ไม่เข้าร่วม'],
       rows.map((e,i)=>{ const s=S.find(x=>String(x.smis)===String(e.school_smis))||{};
         const v=old[String(e.entry_id)];
-        return `<tr data-e="${e.entry_id}"><td class="num">${i+1}</td>
+        const ab=scIsAbsent(e);
+        return `<tr data-e="${e.entry_id}" data-absent="${ab?1:0}"${ab?' style="opacity:.72"':''}>
+          <td class="num">${i+1}</td>
           <td><b>${cleanName(s.school_name||e.school_smis)}</b></td>
           ${dist? `<td class="hint">${e.from_group? qq(groupShort(e.from_group)) : ''}</td>` : ''}
-          <td><input type="number" min="0" max="${full}" step="0.01" value="${v!==undefined?v:''}"
-             oninput="scTotalCalc()" style="width:96px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-weight:700"></td>
-          <td data-medal></td><td class="num" data-rank></td></tr>`;
+          <td><input type="number" min="0" max="${full}" step="0.01" value="${ab? '' : (v!==undefined?v:'')}"
+             ${ab?'disabled':''} oninput="scTotalCalc()"
+             style="width:96px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-weight:700"></td>
+          <td data-medal></td><td class="num" data-rank></td>
+          <td class="num"><label title="ทีมนี้ไม่มาแข่งขันในวันแข่ง" style="cursor:pointer">
+            <input type="checkbox" ${ab?'checked':''} onchange="scAbsent(this)"></label></td></tr>`;
       }).join('') || '');
     scTotalCalc();
-    $('#scHint').textContent = 'คะแนนเต็ม '+full+' · '+ent.length+' ทีม · กรอกคะแนนรวมจากแบบรายงานของคณะกรรมการ';
+    $('#scHint').textContent = 'คะแนนเต็ม '+full+' · '+ent.length+' ทีม · กรอกคะแนนรวมจากแบบรายงานของคณะกรรมการ'
+      +' · ทีมที่ไม่มาแข่งขันให้ติ๊ก “ไม่เข้าร่วม”';
     scLoadLock(actId,'scLock');
   });
 }
-/** คิดเหรียญ + จัดอันดับสด ๆ (คะแนนเท่ากันได้อันดับเท่ากัน) */
+/** ทีมนี้ถูกทำเครื่องหมายว่าไม่มาแข่งขันหรือยัง — ดูจากสถานะใบสมัคร */
+function scIsAbsent(e){
+  return /สละสิทธิ์|ตัดสิทธิ์|ไม่เข้าร่วม|ไม่มาแข่ง/.test(String((e&&e.status)||''));
+}
+/** ติ๊ก/เอาติ๊กออก “ไม่เข้าร่วม” ที่หน้าบันทึกคะแนน — บันทึกสถานะใบสมัครทันที */
+async function scAbsent(cb){
+  const tr=cb.closest('tr'), id=tr.dataset.e, on=cb.checked;
+  cb.disabled=true;
+  try{
+    await api('setEntryAttend',{entry_id:id, absent:on?1:0, group:entryRound()});
+    tr.dataset.absent = on? '1':'0';
+    tr.style.opacity = on? '.72':'';
+    const inp=tr.querySelector('input[type=number]');
+    if(inp){ inp.disabled=on; if(on) inp.value=''; }
+    const e=(SC_ENT||[]).find(x=>String(x.entry_id)===String(id));
+    if(e) e.status = on? 'สละสิทธิ์':'ยืนยัน';
+    scTotalCalc();
+  }catch(err){ cb.checked=!on; alert(err.message||err); }
+  cb.disabled=false;
+}
+/** คิดเหรียญ + จัดอันดับสด ๆ (คะแนนเท่ากันได้อันดับเท่ากัน)
+ *  ทีมที่ไม่เข้าร่วมไม่ถูกนับเข้าอันดับ และขึ้นคำว่า “ไม่เข้าร่วม” แทนเหรียญ */
 function scTotalCalc(){
   const trs=[...document.querySelectorAll('#scTbl tbody tr[data-e]')];
-  const vals=trs.map(tr=>({tr:tr, v:Number((tr.querySelector('input')||{}).value||'')||null}));
-  const got=vals.filter(x=>x.v!==null).sort((a,b)=>b.v-a.v);
+  const vals=trs.map(tr=>({tr:tr, ab:tr.dataset.absent==='1',
+    v:Number((tr.querySelector('input[type=number]')||{}).value||'')||null}));
+  const got=vals.filter(x=>!x.ab && x.v!==null).sort((a,b)=>b.v-a.v);
   let rank=0, prev=null, seen=0;
   got.forEach(x=>{ seen++; if(prev===null||x.v!==prev){ rank=seen; prev=x.v; } x.rank=rank; });
   vals.forEach(x=>{
     const md=x.tr.querySelector('[data-medal]'), rk=x.tr.querySelector('[data-rank]');
+    if(x.ab){ md.innerHTML='<span class="pill b">ไม่เข้าร่วม</span>'; rk.textContent='—'; return; }
     if(x.v===null){ md.innerHTML=''; rk.textContent=''; return; }
     const m=medalOf(x.v);
     md.innerHTML=`<span class="pill ${m==='ทอง'?'ok':m==='เงิน'?'i':'w'}">${m}</span>`;
@@ -11867,7 +11917,9 @@ function scTotalCalc(){
 function scTotalSort(){
   const tb=document.querySelector('#scTbl tbody'); if(!tb) return;
   const trs=[...tb.querySelectorAll('tr[data-e]')];
-  trs.sort((a,b)=>Number((b.querySelector('input')||{}).value||0)-Number((a.querySelector('input')||{}).value||0));
+  /* ทีมที่ไม่เข้าร่วมไปอยู่ท้ายตารางเสมอ ไม่ปนกับทีมที่มีคะแนน */
+  const sv=tr=>tr.dataset.absent==='1'? -1 : Number((tr.querySelector('input[type=number]')||{}).value||0);
+  trs.sort((a,b)=>sv(b)-sv(a));
   trs.forEach((tr,i)=>{ tr.children[0].textContent=i+1; tb.appendChild(tr); });
   scTotalCalc();
 }
@@ -11897,7 +11949,8 @@ async function saveScoreTotals(){
   if(!crit.length) return alert('รายการนี้ยังไม่ได้ตั้งเกณฑ์การให้คะแนน');
   const teams=[], out=[];
   $$('#scTbl tbody tr[data-e]').forEach(tr=>{
-    const v=(tr.querySelector('input')||{}).value;
+    if(tr.dataset.absent==='1') return;            /* ทีมที่ไม่มาแข่ง ไม่ต้องบันทึกคะแนน */
+    const v=(tr.querySelector('input[type=number]')||{}).value;
     if(v==='' || v===undefined || v===null) return;
     teams.push({id:tr.dataset.e, total:Number(v)});
   });
