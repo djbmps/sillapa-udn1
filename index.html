@@ -1483,12 +1483,11 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
         <div class="cb">
           <div class="hint" style="margin-bottom:10px">ดาวน์โหลดแม่แบบที่เติมรหัสรายการ รายชื่อโรงเรียน
             และใบสมัครที่มีอยู่แล้วมาให้ครบ → กรอกช่อง <b>คะแนน</b> และติ๊กช่อง <b>ตัวแทนเข้าเขต</b>
-            → อัปกลับขึ้นระบบ ระบบจะเรียงอันดับ ตัดเหรียญ และโอนตัวแทนขึ้นรอบระดับเขตให้เอง</div>
+            → อัปกลับขึ้นระบบ ระบบจะเรียงอันดับและตัดเหรียญให้เอง
+            <div style="margin-top:4px">การโอนตัวแทนขึ้นระดับเขตทำที่เมนู <b>ตัวแทนเข้าเขต</b> เท่านั้น
+            หน้านี้เพียงบันทึกว่าทีมใดเป็นตัวแทน</div></div>
           <div class="row" style="margin-bottom:10px">
             <select id="imResGroup" onchange="resClear()" style="display:none;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff;max-width:320px"></select>
-            <label style="display:flex;gap:8px;align-items:center;font-size:14.8px;cursor:pointer">
-              <input type="checkbox" id="imResPromote" checked style="width:17px;height:17px">
-              โอนตัวแทนขึ้นรอบระดับเขตให้เลย</label>
           </div>
           <div class="row" style="margin-bottom:8px">
             <button class="btn g sm" onclick="resTemplate()">⬇ ดาวน์โหลดแม่แบบผลการแข่งขัน</button>
@@ -12708,7 +12707,7 @@ async function resPreview(){
     'ใช้ใบสมัครเดิม '+old+' ทีม · สร้างใบสมัครใหม่ '+isNew+' ทีม'+
     (bad.length? ' · <b style="color:var(--bad)">รูปแบบไม่ผ่าน '+bad.length+' แถว (จะถูกข้าม)</b>' : '')+
     '<div style="margin-top:4px">ติ๊กเป็น<b>ตัวแทนเข้าเขต</b> '+reps+' ทีม'+
-      (($('#imResPromote')||{}).checked? ' — จะโอนขึ้นรอบระดับเขตให้เลย' : ' — <b>ยังไม่โอน</b> เพราะไม่ได้ติ๊กช่องโอนตัวแทน')+'</div>'+
+      ' — บันทึกไว้เฉย ๆ <b>ยังไม่โอนขึ้นระดับเขต</b> ให้ไปพิจารณาโอนที่เมนู “ตัวแทนเข้าเขต”</div>'+
     '<div class="hint" style="margin-top:6px">การนำเข้าจะ<b>เขียนทับผลเดิม</b>ของรายการเหล่านี้ในรอบปัจจุบัน</div>'+
     '</div></div>'+
     (bad.length? '<div class="note b" style="margin-top:10px"><span>✖</span><div><b>แถวที่รูปแบบไม่ผ่าน '+bad.length+' แถว</b>'+
@@ -12735,16 +12734,15 @@ async function resImport(){
   const btn=event&&event.currentTarget;
   const done=btn? btnBusy(btn,'กำลังนำเข้า…') : ()=>{};
   try{
-    const r=await api('importGroupResults',{group: resRound(), rows:RES_FILE,
-      promote: (($('#imResPromote')||{}).checked? 'Y':'N')});
+    /* ไม่โอนตัวแทนจากหน้านี้ — การโอนขึ้นระดับเขตทำที่หน้า “ตัวแทนเข้าเขต” ที่เดียว */
+    const r=await api('importGroupResults',{group: resRound(), rows:RES_FILE, promote:'N'});
     resCancelImport();
     /* กล่องนำเข้าอยู่หน้าบันทึกคะแนนแล้ว — รีเฟรชหน้าที่กำลังเปิดอยู่จริง */
     try{ if(PAGE==='publish') renderPubBrowse(); else await renderScore(); }catch(e){}
     await refreshPublicViews();
     alert('นำเข้าผลเรียบร้อย\n\nประกาศผลแล้ว '+r.published+' ทีม ใน '+r.activities+' รายการ'+
       '\nใช้ใบสมัครเดิม '+r.matched+' ทีม · สร้างใบสมัครใหม่ '+r.created+' ทีม'+
-      '\nโอนตัวแทนขึ้นระดับเขต '+(r.promoted||0)+' ทีม'+
-      (((r.reps||0)>(r.promoted||0))? ' (อีก '+((r.reps||0)-(r.promoted||0))+' ทีมเคยโอนไปแล้ว)':'')+
+      '\nบันทึกเป็นตัวแทนเข้าเขต '+(r.reps||0)+' ทีม (ยังไม่โอน — ไปโอนที่เมนู “ตัวแทนเข้าเขต”)'+
       ((r.errors&&r.errors.length)? '\n\nข้ามไป '+r.errors.length+' แถว:\n'+r.errors.slice(0,6).join('\n') : ''));
   }catch(e){ alert(e.message); }
   done();
