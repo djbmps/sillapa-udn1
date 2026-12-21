@@ -2041,6 +2041,14 @@ body[data-scope="group"] .hero{background:linear-gradient(118deg,#0B0706 0%,#2E1
         <button class="btn" id="cdSaveTplBtn" onclick="saveCardTpl()">บันทึกเทมเพลต</button></div>
 
       <div id="cdPerm"></div>
+      <!-- กลุ่ม/เขตที่อยู่แท็บ “ทั้งทีม” — บอกว่าไปตั้งค่าพื้นหลังบัตรได้ที่แท็บไหน -->
+      <div class="note i" id="cdTeamNote" style="display:none;margin-bottom:14px"><span>🎨</span>
+        <div>มุมมอง <b>ทั้งทีม</b> ใช้แม่แบบของบัตรนักเรียนและบัตรครูผู้ฝึกสอนรวมกัน จึงไม่มีกล่องออกแบบในมุมมองนี้
+          <div class="hint" style="margin-top:4px">ตั้งค่า<b>ภาพพื้นหลังบัตร</b>และตำแหน่งข้อมูลได้ที่แท็บ
+            <a href="#" onclick="cdGoTpl('student');return false"><b>นักเรียน</b></a> ·
+            <a href="#" onclick="cdGoTpl('coach');return false"><b>ครูผู้ฝึกสอน</b></a> ·
+            <a href="#" onclick="cdGoTpl('judge');return false"><b>กรรมการตัดสิน</b></a> ·
+            <a href="#" onclick="cdGoTpl('staff');return false"><b>คณะกรรมการดำเนินงาน</b></a></div></div></div>
       <!-- รูปแบบบัตรเป็นงานของกลุ่มโรงเรียน/เขต — บัญชีโรงเรียนไม่เห็นการ์ดนี้ -->
       <div class="card" id="cdTplCard" style="margin-bottom:14px"><div class="ch"><h3>① พื้นหลังบัตรและตำแหน่งข้อมูล</h3>
         <span class="sp"></span><span class="hint">A6 แนวตั้ง 105×148 มม. · แนะนำรูป 1240×1748 px</span></div>
@@ -5709,10 +5717,12 @@ function renderCards(){
     /* โรงเรียนดูแลได้เฉพาะรูปนักเรียนและครูผู้ฝึกสอนของตนเอง */
     const isSchool = !!(ME && ME.role==='school');
     if(isSchool && (CURCARD==='judge'||CURCARD==='staff')) CURCARD='team';
+    /* แท็บตั้งต้น — โรงเรียนใช้ “ทั้งทีม” (อัปรูปนักเรียนกับครูพร้อมกัน)
+       ส่วนกลุ่ม/เขตเป็นผู้ออกแบบบัตร จึงเริ่มที่ “นักเรียน” ให้เห็นกล่องพื้นหลังบัตรทันที */
+    if(!window.__CDTAB){ window.__CDTAB=1; CURCARD = isSchool? 'team' : 'student'; }
     /* โรงเรียน: เห็นเฉพาะรายชื่อและปุ่มอัปโหลดรูป — รูปแบบบัตรกลุ่มโรงเรียนเป็นผู้กำหนด */
     /* มุมมอง “ทั้งทีม” ใช้แม่แบบของนักเรียนและครูคนละแบบอยู่แล้ว จึงไม่ต้องมีกล่องออกแบบบัตร */
-    const tpl=$('#cdTplCard'); if(tpl) tpl.style.display = (isSchool||CURCARD==='team')? 'none':'';
-    const sv=$('#cdSaveTplBtn'); if(sv) sv.style.display = isSchool? 'none':'';
+    cdTplVis();
     /* โรงเรียนพิมพ์บัตรของนักเรียนตนเองได้ ตามรูปแบบที่กลุ่มโรงเรียนกำหนดไว้ */
     const lt=$('#cdListTitle');
     if(lt) lt.textContent = (isSchool? '' : (CURCARD==='team'? '' : '② '))
@@ -5730,11 +5740,24 @@ function renderCards(){
     renderCardList();
   });
 }
+/** แสดง/ซ่อนกล่องออกแบบบัตรให้ตรงกับแท็บและบทบาทที่ใช้งานอยู่ */
+function cdTplVis(){
+  const isSchool=!!(ME&&ME.role==='school'), team=(CURCARD==='team');
+  const tc=$('#cdTplCard'); if(tc) tc.style.display=(isSchool||team)? 'none':'';
+  const nt=$('#cdTeamNote'); if(nt) nt.style.display=(!isSchool&&team)? '':'none';
+  const sv=$('#cdSaveTplBtn'); if(sv) sv.style.display=(isSchool||team)? 'none':'';
+}
+/** ไปยังแท็บที่มีกล่องออกแบบบัตร (เรียกจากกล่องบอกทางในมุมมองทั้งทีม) */
+function cdGoTpl(t){
+  const b=[...document.querySelectorAll('#cdTabs .tab')]
+    .find(x=>String(x.getAttribute('onclick')||'').indexOf("'"+t+"'")>=0);
+  if(b) b.click();
+  const c=$('#cdTplCard'); if(c) c.scrollIntoView({behavior:'smooth',block:'start'});
+}
 function pickCard(el,t){ $$('#cdTabs .tab').forEach(x=>x.classList.remove('on')); el.classList.add('on');
   CURCARD=t; CARDSEL={};
   /* มุมมองทั้งทีมไม่มีแม่แบบของตัวเอง — ซ่อนกล่องออกแบบบัตรไว้ */
-  const tc=$('#cdTplCard');
-  if(tc) tc.style.display = (CURCARD==='team' || (ME&&ME.role==='school'))? 'none':'';
+  cdTplVis();
   if(CURCARD!=='team') loadCardTpl();
   cdListVis(); renderCardList(); }
 /** ประเภทที่เป็นรายชื่อของโรงเรียน (นักเรียน / ครูผู้ฝึกสอน / ทั้งทีม) */
