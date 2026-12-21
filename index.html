@@ -562,6 +562,12 @@ table.cmtb th.w,table.cmtb td.w{white-space:normal;width:100%;overflow-wrap:anyw
 .sheetdoc table.tmsheet tbody td{height:11mm}
 .sheetdoc table.tmsheet tbody td:nth-child(2),
 .sheetdoc table.tmsheet tbody td:nth-child(3){text-align:left}
+/* หัวช่องเวลา/ลายมือชื่อ ต้องอยู่บรรทัดเดียว ช่องเซ็นจะได้กว้างพอเซ็นจริง */
+.sheetdoc table.tmsheet th.one{white-space:nowrap;font-size:11.3px}
+/* ตำแหน่งในคณะกรรมการ — ย่อตัวอักษรลง เพื่อเจียดที่ให้ช่องลายมือชื่อ */
+.sheetdoc table.tmsheet .pos{font-size:11.3px;line-height:1.3}
+/* ชื่อรายการแข่งขันขึ้นบรรทัดใหม่ ไม่ให้ชื่อถูกตัดกลางคำ */
+.sheetdoc .dline2{font-size:16.3px;text-align:center;margin-top:3px;line-height:1.45}
 .sheetdoc table.legend{page-break-inside:avoid}
 .sheetdoc .tiny{font-size:11.8px;color:#333}
 .sheetdoc .num{text-align:center}
@@ -15066,18 +15072,22 @@ function prtSheet(kind, act, pack, pub){
     /* ตารางลงเวลา 9 คอลัมน์บนกระดาษ A4 แนวตั้ง — กำหนดสัดส่วนเป็น % แบบ table-layout:fixed
        ไม่งั้นคอลัมน์ชื่อ-สกุลกับสังกัดจะเหลือที่นิดเดียวแล้วตัดคำเละ
        หัวตารางจับคู่ เวลา+ลายมือชื่อ ไว้ใต้หัวข้อ มา/กลับ ให้อ่านง่ายขึ้น */
-    body=`<div class="dline">เอกสารการลงเวลาปฏิบัติราชการของกรรมการตัดสินการแข่งขัน <b>${title}</b></div>
-      <table class="sm tmsheet"><thead>
-        <tr><th rowspan="2" style="width:5%;white-space:nowrap">ที่</th>
-            <th rowspan="2" style="width:26%">ชื่อ-สกุล</th>
-            <th rowspan="2" style="width:24%">สังกัด</th>
-            <th rowspan="2" style="width:13%">ตำแหน่งในคณะกรรมการ</th>
-            <th colspan="2" style="width:16%">มาปฏิบัติหน้าที่</th>
-            <th colspan="2" style="width:16%">เสร็จสิ้นการปฏิบัติหน้าที่</th></tr>
-        <tr><th style="width:7%">เวลา</th><th style="width:9%">ลายมือชื่อ</th>
-            <th style="width:7%">เวลา</th><th style="width:9%">ลายมือชื่อ</th></tr></thead><tbody>
+    body=`<div class="dline">เอกสารการลงเวลาปฏิบัติราชการของกรรมการตัดสินการแข่งขัน</div>
+      <div class="dline2"><b>${title}</b></div>
+      <table class="sm tmsheet">
+        <colgroup><col style="width:5%"><col style="width:24%"><col style="width:19%"><col style="width:12%">
+          <col style="width:6.5%"><col style="width:13.5%"><col style="width:6.5%"><col style="width:13.5%"></colgroup>
+        <thead>
+        <tr><th rowspan="2" style="white-space:nowrap">ที่</th>
+            <th rowspan="2">ชื่อ-สกุล</th>
+            <th rowspan="2">สังกัด</th>
+            <th rowspan="2">ตำแหน่ง</th>
+            <th colspan="2">มาปฏิบัติหน้าที่</th>
+            <th colspan="2">เสร็จสิ้นการปฏิบัติหน้าที่</th></tr>
+        <tr><th class="one">เวลา</th><th class="one">ลายมือชื่อ</th>
+            <th class="one">เวลา</th><th class="one">ลายมือชื่อ</th></tr></thead><tbody>
       ${rows.map((j,i)=>`<tr><td class="num">${i+1}</td><td>${qq(j.name)}</td>
-        <td>${cleanName(j.org||'')}</td><td>${qq(j.role)}</td>
+        <td>${cleanName(j.org||'')}</td><td class="pos">${qq(j.role)}</td>
         <td></td><td></td><td></td><td></td></tr>`).join('')}
       ${blanks(Math.max(0,8-rows.length),8)}</tbody></table>`;
     return `<div class="sheetdoc">${prtHead(act,'DOC.3',sc.date)}${body}</div>`;
