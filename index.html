@@ -545,6 +545,12 @@ tr.mscat:first-child>td{border-top:0}
 .sheetdoc .dline{font-size:15.8px;margin-top:9px}
 .sheetdoc table.sm{font-size:12.8px}
 .sheetdoc table.sm th,.sheetdoc table.sm td{padding:4px 5px}
+/* ตารางรายชื่อคณะกรรมการ — ให้เบราว์เซอร์คำนวณความกว้างตามข้อมูลจริง
+   คอลัมน์ชื่อ-สกุล ตำแหน่ง และตำแหน่งในคณะ อยู่บรรทัดเดียวเสมอ
+   ส่วนคอลัมน์หน่วยงาน (.w) รับเนื้อที่ที่เหลือและตัดบรรทัดได้ */
+table.cmtb{table-layout:auto}
+table.cmtb th,table.cmtb td{white-space:nowrap}
+table.cmtb th.w,table.cmtb td.w{white-space:normal;width:100%;overflow-wrap:anywhere}
 /* ตารางอธิบายหัวข้อประเมินบนใบให้คะแนน — ข้อความชิดซ้ายและไม่ตัดคำกลางบรรทัด */
 .sheetdoc table.legend td{text-align:left;vertical-align:top;line-height:1.45}
 .sheetdoc table.legend{page-break-inside:avoid}
@@ -6107,14 +6113,14 @@ function cmItem(no, name, extra, note){
 /** ตารางรายชื่อมาตรฐาน — ชื่อ-สกุลและบทบาทอยู่บรรทัดเดียวเสมอ */
 function cmTable(rows, roleHead){
   if(!rows.length) return `<div class="tiny" style="margin:2px 0 4px">— ยังไม่มีรายชื่อ —</div>`;
-  return `<table class="sm" style="margin-top:3px;width:100%;table-layout:fixed"><thead><tr>
-      <th style="width:30px">ที่</th><th style="width:30%">ชื่อ-สกุล</th>
-      <th style="width:17%">ตำแหน่ง/วิทยฐานะ</th><th>หน่วยงาน / โรงเรียน</th>
-      <th style="width:21%">${qq(roleHead||'ตำแหน่งในคณะกรรมการ')}</th></tr></thead><tbody>`+
+  return `<table class="sm cmtb" style="margin-top:3px;width:100%"><thead><tr>
+      <th style="width:30px">ที่</th><th>ชื่อ-สกุล</th>
+      <th>ตำแหน่ง/วิทยฐานะ</th><th class="w">หน่วยงาน / โรงเรียน</th>
+      <th>${qq(roleHead||'ตำแหน่งในคณะกรรมการ')}</th></tr></thead><tbody>`+
     rows.map((r,i)=>`<tr${i%2? ' style="background:#FAF7F4"':''}><td class="num">${i+1}</td>
-      <td style="white-space:nowrap">${qq(r.name||'')}</td>
-      <td>${qq(cleanTxt(r.position||''))}</td><td>${qq(cleanTxt(r.org||''))}</td>
-      <td style="white-space:nowrap">${qq(r.role||'')}</td></tr>`).join('')+`</tbody></table>`;
+      <td>${qq(r.name||'')}</td>
+      <td>${qq(cleanTxt(r.position||''))}</td><td class="w">${qq(cleanTxt(r.org||''))}</td>
+      <td>${qq(r.role||'')}</td></tr>`).join('')+`</tbody></table>`;
 }
 function cmFoot(text){
   return `<div class="dfoot" style="page-break-inside:avoid">${qq(text)}
@@ -6256,7 +6262,7 @@ async function jgExport(){
       if(!a._js.length){ a1.push([a.category||'', a.act_code||a.act_id, cleanTxt(a.act_name||''), a.level||'',
         '', '', '— ยังไม่ได้มอบหมาย —', '', '', '', '']); return; }
       a._js.forEach((r,i)=>a1.push([a.category||'', a.act_code||a.act_id, cleanTxt(a.act_name||''), a.level||'',
-        i+1, r.j.prefix||'', cleanTxt(r.j.name||r.judge_id), r.role||'กรรมการ',
+        i+1, r.j.prefix||'', (judgeBare(r.j)||r.judge_id), r.role||'กรรมการ',
         cleanTxt(r.j.position||''), cleanTxt(r.j.org||''), String(r.j.phone||'').replace(/^'/,'')]));
     });
     /* ② ทำเนียบรายชื่อ */
@@ -6264,7 +6270,7 @@ async function jgExport(){
     const a2=[['คำนำหน้า','ชื่อ-สกุล','ตำแหน่ง/วิทยฐานะ','หน่วยงาน / โรงเรียน','กลุ่มสาระที่เชี่ยวชาญ',
                'โทรศัพท์','อีเมล','สถานะ','จำนวนรายการที่ได้รับมอบหมาย']];
     (JUDGES||[]).slice().sort((x,y)=>String(x.name||'').localeCompare(String(y.name||''),'th'))
-      .forEach(j=>a2.push([j.prefix||'', cleanTxt(j.name||''), cleanTxt(j.position||''), cleanTxt(j.org||''),
+      .forEach(j=>a2.push([j.prefix||'', judgeBare(j), cleanTxt(j.position||''), cleanTxt(j.org||''),
         j.expertise||'', String(j.phone||'').replace(/^'/,''), j.email||'', j.status||'อนุมัติ',
         nOf[String(j.judge_id)]||0]));
     /* ③ สรุปตามกลุ่มสาระ */
@@ -6325,16 +6331,9 @@ async function jgPrintDoc(){
           <span style="font-weight:400">${qq(a.level||'')}</span>
           <span style="font-weight:400;font-size:12.3px;color:#6B5A4E">· รหัส ${qq(a.act_code||a.act_id)}</span></div>`;
       if(!a._js.length){ h+=`<div class="tiny" style="margin:2px 0 4px">— ยังไม่ได้มอบหมายคณะกรรมการ —</div>`; return; }
-      h+=`<table class="sm" style="margin-top:3px;width:100%;table-layout:fixed"><thead><tr>
-          <th style="width:30px">ที่</th>
-          <th style="width:30%">ชื่อ-สกุล</th>
-          <th style="width:17%">ตำแหน่ง/วิทยฐานะ</th>
-          <th>หน่วยงาน / โรงเรียน</th>
-          <th style="width:21%">ตำแหน่งในคณะกรรมการ</th></tr></thead><tbody>`+
-        a._js.map((r,i)=>`<tr${i%2? ' style="background:#FAF7F4"':''}><td class="num">${i+1}</td>
-          <td style="white-space:nowrap">${qq(((r.j.prefix||'')+(r.j.name||'')).trim()||r.judge_id)}</td>
-          <td>${qq(cleanTxt(r.j.position||''))}</td><td>${qq(cleanTxt(r.j.org||''))}</td>
-          <td style="white-space:nowrap">${qq(r.role||'กรรมการ')}</td></tr>`).join('')+`</tbody></table>`;
+      /* ใช้ตารางกลางชุดเดียวกับรายงานคณะกรรมการอื่น ความกว้างคอลัมน์จึงพอดีกับข้อมูลเหมือนกัน */
+      h+=cmTable(a._js.map(r=>({ name:judgeName(r.j)||r.judge_id, position:r.j.position||'',
+            org:r.j.org||'', role:r.role||'กรรมการ' })));
     });
   });
   h+=`<div class="dfoot" style="page-break-inside:avoid">
@@ -6721,8 +6720,26 @@ async function delJAssign(id){
 /** ชื่อเต็มของกรรมการ — บางรายเก็บคำนำหน้าแยกคอลัมน์ บางรายรวมอยู่ในชื่อแล้ว
     ใส่ให้เฉพาะกรณีที่ชื่อยังไม่มีคำนำหน้านำอยู่ จะได้ไม่ซ้ำซ้อน */
 function judgeName(j){
-  const p=String((j&&j.prefix)||'').trim(), n=String((j&&j.name)||'').trim();
-  return cleanTxt(p && n.indexOf(p)!==0 ? p+n : n);
+  const p=String((j&&j.prefix)||'').trim();
+  let n=cleanTxt(String((j&&j.name)||'')).replace(/\s+/g,' ').trim();
+  if(p){
+    /* ข้อมูลเก่าบางแถวถูกบันทึกซ้ำจนคำนำหน้าติดมาหลายชั้น เช่น “นางนางสมศรี” — ตัดให้เหลือชุดเดียว */
+    while(n.indexOf(p)===0 && n.length>p.length) n=n.slice(p.length).trim();
+    return cleanTxt((p+n).trim());
+  }
+  /* ไม่มีคอลัมน์คำนำหน้า — เดาจากคำนำหน้ามาตรฐานที่นำหน้าชื่ออยู่ แล้วตัดส่วนที่ซ้ำทิ้ง */
+  const hit=(typeof OPT_PREFIX_ADULT!=='undefined'? OPT_PREFIX_ADULT : [])
+    .filter(x=>n.indexOf(x)===0).sort((a,b)=>b.length-a.length)[0];
+  if(hit){ while(n.indexOf(hit)===0 && n.length>hit.length) n=n.slice(hit.length).trim();
+    return cleanTxt((hit+n).trim()); }
+  return n;
+}
+/** ชื่อ-สกุลล้วน ไม่มีคำนำหน้า — ใช้กับไฟล์ Excel ที่แยกคอลัมน์คำนำหน้าไว้ต่างหาก */
+function judgeBare(j){
+  const p=String((j&&j.prefix)||'').trim();
+  let n=judgeName(j);
+  if(p && n.indexOf(p)===0) n=n.slice(p.length).trim();
+  return n;
 }
 
 /* รายชื่อกรรมการมีหลายร้อยคน — ยุบเป็นหมวดกลุ่มสาระไว้ก่อน กดเปิดเฉพาะหมวดที่ต้องการ
@@ -6788,7 +6805,10 @@ function fillJudge(j){
   /* แยกคำนำหน้าออกจากชื่อ และแยกวิทยฐานะออกจากตำแหน่ง เพื่อเลือกจาก Dropdown */
   let nm=String(j.name||'').trim(), pf=String(j.prefix||'');
   if(!pf){ const hit=OPT_PREFIX_ADULT.filter(x=>nm.indexOf(x)===0).sort((a,b)=>b.length-a.length)[0];
-    if(hit){ pf=hit; nm=nm.slice(hit.length).trim(); } }
+    if(hit) pf=hit; }
+  /* ต้องตัดคำนำหน้าออกจากช่องชื่อเสมอ แม้จะมีคอลัมน์ prefix อยู่แล้ว
+     ไม่งั้นพอบันทึกซ้ำ ระบบจะเอาคำนำหน้ามาต่อหน้าอีกรอบ กลายเป็น “นางนาง” */
+  if(pf){ while(nm.indexOf(pf)===0 && nm.length>pf.length) nm=nm.slice(pf.length).trim(); }
   let pos=String(j.position||''), rank='';
   OPT_RANK.forEach(r=>{ if(r!=='ไม่มีวิทยฐานะ' && pos.indexOf(r)>=0){ rank=r; pos=pos.replace(r,'').trim(); } });
   $('#jg_prefix_wrap').innerHTML = selOther('jg_prefix', OPT_PREFIX_ADULT, pf, 'คำนำหน้าอื่น ๆ');
@@ -14950,7 +14970,7 @@ function prtJudges(act, pack){
     .slice().sort((x,y)=>ord(x.role)-ord(y.role));
   return ids.map(a=>{
     const j=(pack.judges||[]).find(x=>String(x.judge_id)===String(a.judge_id))||{};
-    return {name:[j.prefix,j.name].filter(Boolean).join(''), org:j.org||'', role:a.role||'กรรมการ'};
+    return {name:judgeName(j), org:j.org||'', role:a.role||'กรรมการ'};
   });
 }
 
