@@ -5118,10 +5118,15 @@ function openNews(i){
   $('#mOk').style.display='none';
 }
 
-/* ---------- เอกสารดาวน์โหลด ---------- */
+/* ---------- เอกสารดาวน์โหลด ----------
+   หมวด “คู่มือผู้ดูแล” เป็นเอกสารภายใน ไม่ขึ้นบนหน้าเว็บสาธารณะ
+   ผู้ดูแลยังเปิดได้จากเมนูประชาสัมพันธ์ในระบบหลังบ้านตามปกติ */
+const DOC_CATS=['ระเบียบ','เกณฑ์','หนังสือ','ใบสมัคร','อื่น ๆ','คู่มือผู้ดูแล'];
+const DOC_CATS_HIDDEN=['คู่มือผู้ดูแล'];
+const DOC_CATS_PUBLIC=DOC_CATS.filter(c=>DOC_CATS_HIDDEN.indexOf(c)<0);
 function renderDocs(){
   const docs=DB.documents||[];
-  const cats=['ระเบียบ','เกณฑ์','หนังสือ','ใบสมัคร','อื่น ๆ'];
+  const cats=DOC_CATS_PUBLIC;
   $('#docList').innerHTML = cats.map(c=>{
     const r=docs.filter(d=>(d.category||'อื่น ๆ')===c);
     if(!r.length) return '';
@@ -5453,7 +5458,9 @@ function renderNewsMgr(){
   });
   const docs=(DB.documents||[]);
   tbl($('#dmTbl'),['หมวด','ชื่อเอกสาร','ลิงก์','ขอบเขต','จัดการ'],
-    docs.map(d=>`<tr><td>${d.category||'อื่น ๆ'}</td><td><b>${d.title}</b></td>
+    docs.map(d=>`<tr><td>${qq(d.category||'อื่น ๆ')}${
+        DOC_CATS_HIDDEN.indexOf(String(d.category||''))>=0
+          ? '<div class="hint">ไม่แสดงหน้าสาธารณะ</div>' : ''}</td><td><b>${qq(d.title)}</b></td>
       <td style="max-width:260px;overflow:hidden;text-overflow:ellipsis"><a href="${d.url}" target="_blank" rel="noopener" style="color:var(--pri)">เปิด</a></td>
       <td>${d.scope==='ALL'?'ทั้งเขต':groupName(d.scope)}</td>
       <td style="white-space:nowrap"><button class="btn g sm" onclick="editDoc('${d.id}')">แก้ไข</button>
@@ -5538,8 +5545,8 @@ function editDoc(id){
   openModal(id?'แก้ไขเอกสาร':'เพิ่มเอกสารดาวน์โหลด',
     `<div class="grid g2">
       <div class="fld"><label>หมวด</label><select id="d_cat">
-        ${['ระเบียบ','เกณฑ์','หนังสือ','ใบสมัคร','อื่น ๆ'].map(c=>`<option ${d.category===c?'selected':''}>${c}</option>`).join('')}
-      </select></div>
+        ${DOC_CATS.map(c=>`<option ${d.category===c?'selected':''}>${c}</option>`).join('')}
+      </select><div class="hint" style="margin-top:4px">หมวด “คู่มือผู้ดูแล” จะไม่แสดงบนหน้าเว็บสาธารณะ</div></div>
       <div class="fld"><label>ขอบเขต</label><select id="d_scope" ${canScope?'':'disabled'}>
         <option value="ALL" ${d.scope==='ALL'?'selected':''}>ทั้งเขต</option>
         ${(DB.groups||[]).map(g=>`<option value="${g.group_code}" ${d.scope===g.group_code?'selected':''}>เฉพาะ ${g.group_name}</option>`).join('')}
