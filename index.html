@@ -521,7 +521,9 @@ tr.mscat:first-child>td{border-top:0}
 @media print{
   @page certpage{size:A4 landscape;margin:0}
   .cert{box-shadow:none;border:0;margin:0;page-break-after:always;width:297mm;height:210mm;page:certpage}
-  .cert:last-child{page-break-after:auto}
+  /* ฉบับสุดท้ายต้องไม่ขึ้นหน้าใหม่ ไม่งั้นได้กระดาษเปล่าเพิ่มอีกแผ่นเสมอ
+     ใช้ลูกคนสุดท้ายของ #certSheets เพราะใน #certArea ยังมีแถบปุ่มต่อท้ายอยู่ */
+  #certSheets > .cert:last-child{page-break-after:auto}
 }
 /* ---------- งานพิมพ์ ---------- */
 .sheetdoc{background:#fff;color:#000;font-family:'Sarabun',serif;padding:18mm 16mm;margin:0 auto 14px;width:210mm;min-height:297mm;box-shadow:var(--sh);border:1px solid var(--line)}
@@ -8653,6 +8655,22 @@ function certTplOf(type){
   if(saved) return saved;
   return Object.assign({}, base, {bg_url:'', sign_name:'', sign_position:''});
 }
+/** พิมพ์เกียรติบัตร — ต้องบังคับกระดาษเป็น A4 แนวนอนไม่มีขอบก่อนสั่งพิมพ์
+ *  เพราะกฎ @page รวมของทั้งเว็บตั้งเป็น A4 แนวตั้งขอบ 10 มม. ไว้
+ *  เกียรติบัตรกว้าง 297 มม. จึงถูกย่อลงและล้นไปกระดาษแผ่นที่สอง */
+function certPrint(){
+  const id='__certpage';
+  let st=document.getElementById(id);
+  if(!st){ st=document.createElement('style'); st.id=id; document.head.appendChild(st); }
+  st.textContent='@media print{@page{size:A4 landscape;margin:0}'
+    +'.cert{width:297mm;height:210mm;margin:0;border:0;box-shadow:none;'
+    +'page-break-inside:avoid;break-inside:avoid;page-break-after:always}'
+    +'#certSheets > .cert:last-child{page-break-after:auto}}';
+  const clean=()=>{ const e=document.getElementById(id); if(e) e.remove();
+    window.removeEventListener('afterprint', clean); };
+  window.addEventListener('afterprint', clean);
+  setTimeout(()=>{ window.print(); setTimeout(clean, 2000); }, 60);
+}
 function makeCert(i){ makeCertMany([i]); }
 /** ออกเกียรติบัตรหลายฉบับพร้อมกัน — เรียงต่อกัน พิมพ์ทีเดียวได้ทั้งชุด (หน้าละฉบับ) */
 function makeCertMany(list){
@@ -8661,9 +8679,9 @@ function makeCertMany(list){
   const html=idx.map(i=>{ const it=CERTITEMS[i]; return certHTML(it, certTplOf(it.type), CERTCFG); }).join('');
   const bar=`<div class="row noprint" style="justify-content:center;margin:6px 0 10px">
       <b>เกียรติบัตร ${idx.length} ฉบับ</b><span class="hint">· พิมพ์ครั้งเดียวได้ทั้งชุด หน้าละฉบับ</span>
-      <button class="btn d" onclick="window.print()">🖨️ พิมพ์ / บันทึก PDF</button>
+      <button class="btn d" onclick="certPrint()">🖨️ พิมพ์ / บันทึก PDF</button>
       <button class="btn g" onclick="document.getElementById('certArea').innerHTML=''">ปิด</button></div>`;
-  $('#certArea').innerHTML=bar+html+bar;
+  $('#certArea').innerHTML=bar+'<div id="certSheets">'+html+'</div>'+bar;
   certFitSoon($('#certArea'));
   $('#certArea').scrollIntoView({behavior:'smooth'});
 }
